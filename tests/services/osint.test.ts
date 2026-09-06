@@ -4,8 +4,8 @@
 
 import { OathNetClient } from '../../src';
 import { OSINTService } from '../../src/services/osint';
-import type { ApiResponse, DiscordToRobloxData, ExtractSubdomainData, GHuntData, HoleheData } from '../../src';
-import { getApiKey, TEST_DATA } from '../helpers';
+import type { ApiResponse, DiscordToRobloxData, ExtractSubdomainData, GHuntData, HoleheData, MinecraftHistoryData } from '../../src';
+import { getApiKey, getTestBaseUrl, liveIt, TEST_DATA } from '../helpers';
 
 describe('OSINTService', () => {
   let client: OathNetClient | null = null;
@@ -13,7 +13,7 @@ describe('OSINTService', () => {
   beforeAll(() => {
     const apiKey = getApiKey();
     if (apiKey) {
-      client = new OathNetClient(apiKey);
+      client = new OathNetClient(apiKey, { baseUrl: getTestBaseUrl() });
     }
   });
 
@@ -51,6 +51,17 @@ describe('OSINTService', () => {
       expect(disabled.disabled).toBe(true);
       expect(disabled.skipped).toBe(true);
       expect(disabled.results_found).toBe(0);
+    });
+
+    it('preserves the disabled Minecraft compatibility result', async () => {
+      const { get, service } = createService();
+      const disabled: MinecraftHistoryData = {
+        username: 'example-player', history: [], cached: false,
+        disabled: true, skipped: true, results_found: 0,
+      };
+      get.mockResolvedValue({ success: true, data: disabled });
+      const result = await service.minecraftHistory('example-player');
+      expect(result.data).toEqual(disabled);
     });
 
     it('types backward-compatible Holehe coverage and latency fields', () => {
@@ -242,10 +253,9 @@ describe('OSINTService', () => {
   });
 
   describe('discordUserinfo', () => {
-    it('should get Discord user info', async () => {
+    liveIt('should get Discord user info', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.discordUserinfo(TEST_DATA.discordId);
@@ -256,10 +266,9 @@ describe('OSINTService', () => {
   });
 
   describe('discordUsernameHistory', () => {
-    it('should get Discord username history', async () => {
+    liveIt('should get Discord username history', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.discordUsernameHistory(
@@ -271,10 +280,9 @@ describe('OSINTService', () => {
   });
 
   describe('discordToRoblox', () => {
-    it('should get Discord to Roblox mapping', async () => {
+    liveIt('should get Discord to Roblox mapping', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.discordToRoblox(
@@ -287,10 +295,9 @@ describe('OSINTService', () => {
   });
 
   describe('steam', () => {
-    it('should get Steam profile', async () => {
+    liveIt('should get Steam profile', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.steam(TEST_DATA.steamId);
@@ -301,10 +308,9 @@ describe('OSINTService', () => {
   });
 
   describe('xbox', () => {
-    it('should get Xbox profile', async () => {
+    liveIt('should get Xbox profile', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.xbox(TEST_DATA.xboxGamertag);
@@ -315,10 +321,9 @@ describe('OSINTService', () => {
   });
 
   describe('robloxUserinfo', () => {
-    it('should get Roblox user by username', async () => {
+    liveIt('should get Roblox user by username', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.robloxUserinfo({
@@ -331,10 +336,9 @@ describe('OSINTService', () => {
   });
 
   describe('holehe', () => {
-    it('should check email registration', async () => {
+    liveIt('should check email registration', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.holehe(TEST_DATA.holeheEmail);
@@ -344,10 +348,9 @@ describe('OSINTService', () => {
   });
 
   describe('ipInfo', () => {
-    it('should get IP geolocation', async () => {
+    liveIt('should get IP geolocation', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.ipInfo(TEST_DATA.testIp);
@@ -359,10 +362,9 @@ describe('OSINTService', () => {
   });
 
   describe('extractSubdomain', () => {
-    it('should extract subdomains', async () => {
+    liveIt('should extract subdomains', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.osint.extractSubdomain(TEST_DATA.testDomain);

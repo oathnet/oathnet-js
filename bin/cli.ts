@@ -7,11 +7,13 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import Table from 'cli-table3';
 import { OathNetClient } from '../src';
+import { version } from '../package.json';
 
 const program = new Command();
 
 // Global options
 let apiKey: string | undefined;
+let baseUrl: string | undefined;
 let outputFormat: 'table' | 'json' = 'table';
 
 function getClient(): OathNetClient {
@@ -21,7 +23,7 @@ function getClient(): OathNetClient {
     console.error('Use --api-key or set OATHNET_API_KEY environment variable');
     process.exit(1);
   }
-  return new OathNetClient(key);
+  return new OathNetClient(key, { baseUrl: baseUrl || process.env.OATHNET_BASE_URL });
 }
 
 function output(data: any, formatter?: (data: any) => void): void {
@@ -53,13 +55,15 @@ function formatValue(value: any): string {
 // Main program
 program
   .name('oathnet')
-  .description('OathNet CLI - Search breach databases, stealer logs, and OSINT lookups')
-  .version('1.0.0')
+  .description('OathNet CLI - Search Data Breaches, Stealer credentials, and account lookups')
+  .version(version)
   .option('-k, --api-key <key>', 'OathNet API key')
+  .option('--base-url <url>', 'API base URL, including /api')
   .option('-f, --format <format>', 'Output format (table|json)', 'table')
   .hook('preAction', (thisCommand) => {
     const opts = thisCommand.opts();
     apiKey = opts.apiKey;
+    baseUrl = opts.baseUrl;
     outputFormat = opts.format as 'table' | 'json';
   });
 

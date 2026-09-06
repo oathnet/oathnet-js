@@ -1,384 +1,290 @@
-# OathNet Node.js SDK
+# OathNet for Node.js
 
-Official Node.js SDK and CLI for the OathNet API.
+Use the JavaScript and TypeScript SDK to search OathNet, inspect linked Victims,
+run enrichment modules, manage Monitors, and create downloadable jobs. The SDK
+covers the public operations in the [API reference](https://docs.oathnet.org/api-reference/overview).
 
-## Installation
+The package runs in Node.js. File helpers return `Buffer` values and can write to
+the filesystem. Keep the API key on your server or in your script's environment.
+For a browser application, call OathNet through your own server.
+
+## Install and make a request
 
 ```bash
 npm install oathnet
+export OATHNET_API_KEY="YOUR_API_KEY"
 ```
 
-Or install from source:
+Save this as `search.mjs` and run `node search.mjs`:
 
-```bash
-git clone https://github.com/oathnet/oathnet-js
-cd oathnet-js
-npm install
-npm run build
-```
-
-## Quick Start
-
-### SDK Usage
-
-```typescript
+```javascript
 import { OathNetClient } from 'oathnet';
 
-const client = new OathNetClient('your-api-key');
+const key = process.env.OATHNET_API_KEY;
+if (!key) throw new Error('Set OATHNET_API_KEY');
+const client = new OathNetClient(key);
 
-// Search breach database
-const breachResults = await client.search.breach('winterfox');
-console.log(`Found ${breachResults.data.results_found} results`);
-
-// Get IP info
-const ipInfo = await client.osint.ipInfo('174.235.65.156');
-console.log(`Location: ${ipInfo.data.city}, ${ipInfo.data.country}`);
-
-// Discord lookup
-const discordUser = await client.osint.discordUserinfo('300760994454437890');
-console.log(`Username: ${discordUser.data.username}`);
+const result = await client.breach.search({
+  q: 'user@example.com',
+  fields: ['email', 'dbname'],
+  page_size: 10,
+});
+if (!result.success || !result.data) {
+  throw new Error(result.message || 'Search unavailable');
+}
+console.log(`Returned ${result.data.items.length} records`);
 ```
 
-### CLI Usage
+TypeScript uses the same import. Request and response types are exported from
+`oathnet`, including `V2BreachSearchOptions`, `EnrichmentRequest`,
+`ScannerCreateRequest`, and `ExportCreateRequest`.
 
-```bash
-# Set API key
-export OATHNET_API_KEY=your-api-key
+## Choose the service
 
-# Search breach database
-oathnet search breach -q "winterfox"
+Each method uses the same API-key, access, quota, and validation rules as a direct
+HTTP request. The SDK does not retry requests automatically.
 
-# Get IP info
-oathnet osint ip 174.235.65.156
+| Task | SDK methods | Guide |
+| --- | --- | --- |
+| Search Data Breaches | `breach.search`, `breach.searchPost` | [Breach search](https://docs.oathnet.org/guides/breach-search) |
+| Suggest breach values and sources | `breach.autocompleteValues`, `autocompleteDBNames`, `autocompleteFields` | [Search controls](https://docs.oathnet.org/guides/structured-filters) |
+| Create or retrieve an AI filter | `breach.createAIFilter`, `breach.getAIFilterContext` | [Search controls](https://docs.oathnet.org/guides/structured-filters) |
+| Search Stealer credentials | `stealer.search`, `stealer.searchPost` | [Stealer](https://docs.oathnet.org/guides/stealer-search) |
+| Query linked sections together | `stealer.investigate`, `stealer.investigatePost` | [Investigations](https://docs.oathnet.org/guides/investigations) |
+| Find domain intelligence | `stealer.phonebook`, `stealer.subdomain` | [Utilities](https://docs.oathnet.org/guides/utilities) |
+| Search affected devices | `victims.search`, `victims.searchPost` | [Victims](https://docs.oathnet.org/guides/victims) |
+| Search properties | `victims.searchProperties`, `searchPropertiesPost`, `getProperties` | [Victims](https://docs.oathnet.org/guides/victims) |
+| Inspect one Victim | `victims.getSummary`, `getManifest`, `getCookies`, `inspectCookieDomain` | [Victims](https://docs.oathnet.org/guides/victims) |
+| Read files or download an archive | `victims.getFile`, `victims.downloadArchive` | [Victims](https://docs.oathnet.org/guides/victims) |
+| Search file metadata | `fileSearch.searchMetadata`, `searchMetadataPost` | [File search](https://docs.oathnet.org/guides/file-search) |
+| Search selected file contents | `fileSearch.create`, `getStatus`, `waitForCompletion`, `search` | [File search](https://docs.oathnet.org/guides/file-search) |
+| Run a bulk search | `bulkSearch.create`, `list`, `get`, `download` | [Bulk search](https://docs.oathnet.org/guides/bulk-search) |
+| Export matching records | `exports.create`, `list`, `getStatus`, `waitForCompletion`, `download`, `export` | [Exports](https://docs.oathnet.org/guides/exports) |
+| Manage Monitors | `scanners.getQuota`, `list`, `create`, `get`, `update`, `pause`, `resume`, `trigger`, `delete` | [Monitors](https://docs.oathnet.org/guides/scanners) |
+| Inspect runs | `scanners.listRuns`, `scanners.getRun` | [Monitors](https://docs.oathnet.org/guides/scanners) |
+| Set up notifications | `scanners.testDelivery`, `testNotification`, `getWebhookSecurity`, `rotateWebhookSecret` | [Webhooks](https://docs.oathnet.org/guides/webhooks) |
+| Save notification destinations | `scanners.listDestinations`, `createDestination`, `deleteDestination` | [Webhooks](https://docs.oathnet.org/guides/webhooks) |
+| Run selected account modules | `osint.enrich`, `osint.enrichPost` | [Account lookups](https://docs.oathnet.org/guides/osint-lookups) |
+| Use individual lookup routes | `osint.ipInfo`, `steam`, `xbox`, `discordUserinfo`, `discordUsernameHistory`, `robloxUserinfo`, `holehe`, `ghunt`, `extractSubdomain` | [Account lookups](https://docs.oathnet.org/guides/osint-lookups) |
+| Group related API lookups | `search.initSession` | [Search sessions](https://docs.oathnet.org/guides/search-sessions) |
+| Call compatibility routes | `search.breach`, `search.stealer`, `osint.minecraftHistory`, `utility.dbnameAutocomplete` | [Compatibility](https://docs.oathnet.org/guides/legacy) |
 
-# Discord lookup
-oathnet osint discord user 300760994454437890
+Legacy investigation aliases and `osint.discordToRoblox` remain available for
+existing integrations. A retained method does not imply its provider is enabled.
+Use the canonical routes for new integrations.
 
-# Output as JSON
-oathnet --format json search breach -q "winterfox"
-```
+## Parameters and filters
 
-## Features
-
-### Search Services
-- **Breach Search**: Search leaked credentials across 50B+ records
-- **Stealer Search**: Search stealer log databases
-- **Search Sessions**: Optimize quota with grouped lookups
-
-### V2 Services
-- **V2 Stealer**: Enhanced stealer search with filtering
-- **V2 Victims**: Search victim profiles with device info
-- **V2 File Search**: Regex search within victim files
-- **V2 Exports**: Export results to CSV/JSONL
-
-### OSINT Lookups
-- Discord (user info and username history)
-- Steam profiles
-- Xbox Live profiles
-- Roblox user info
-- IP geolocation
-- Email existence (Holehe)
-- Google accounts (GHunt)
-- Subdomain extraction
-- Minecraft username history
-
-## SDK Reference
-
-### Client
+Use the plain names shown in the API reference. Arrays become repeated query
+parameters, such as `fields=email&fields=dbname`:
 
 ```typescript
-import { OathNetClient } from 'oathnet';
-
-const client = new OathNetClient(apiKey, {
-  baseUrl: 'https://oathnet.org/api',  // Optional
-  timeout: 30000,  // Optional (ms)
+const result = await client.stealer.search({
+  domain: ['example.com', 'example.org'],
+  has_log_id: true,
+  page_size: 10,
 });
 ```
 
-### Services
-
-#### Search
+Existing camelCase and plural SDK aliases remain supported, including `pageSize`,
+`searchId`, `domains`, and `emails`. Existing bracketed input aliases also remain
+accepted; the SDK sends plain query keys. For a full JSON request, use `searchPost`:
 
 ```typescript
-// Initialize search session
-const session = await client.search.initSession('query');
-
-// Search breach database
-const results = await client.search.breach('query', {
-  cursor: undefined,
-  dbnames: 'linkedin',  // Optional database filter
+const result = await client.breach.searchPost({
+  filter: { field: 'email_domain', operator: 'eq', value: 'example.com' },
+  page_size: 10,
+  fields: ['email', 'dbname'],
 });
-
-// Search stealer database
-const stealerResults = await client.search.stealer('query');
 ```
 
-#### OSINT
+The `search` convenience methods choose POST when an inline filter or stored
+filter ID is supplied. Explicit operation aliases such as `searchBreachV2` and
+`searchStealerV2` always use GET. Prefer `searchPost` when specifying a JSON filter.
+Use `field:asc` or `field:desc` for primary search sorting, not a leading minus.
+
+## Pagination and sessions
+
+Use the returned `next_cursor` and keep the other request inputs unchanged.
+Stop when no cursor remains; a page can contain fewer records than requested.
+The complete [pagination example](examples/pagination.ts) also caps the page
+count and rejects repeated cursors.
 
 ```typescript
-// IP lookup
-const ipInfo = await client.osint.ipInfo('8.8.8.8');
-
-// Steam profile
-const steam = await client.osint.steam('steam_id');
-
-// Xbox profile
-const xbox = await client.osint.xbox('gamertag');
-
-// Discord user
-const discord = await client.osint.discordUserinfo('discord_id');
-
-// Discord username history
-const history = await client.osint.discordUsernameHistory('discord_id');
-
-// Roblox user
-const robloxUser = await client.osint.robloxUserinfo({ username: 'username' });
-
-// Holehe email check
-const holehe = await client.osint.holehe('email@example.com');
-
-// Subdomain extraction
-const subdomains = await client.osint.extractSubdomain('example.com');
-```
-
-#### V2 Stealer
-
-```typescript
-// Enhanced search with filters
-const results = await client.stealer.search({
-  q: 'query',
-  domain: 'facebook.com',
-  hasLogId: true,
-  wildcard: true,
-  pageSize: 25,
-  cursor: 'next_page_cursor',
-});
-
-// Extract subdomains from stealer data
-const subs = await client.stealer.subdomain('example.com');
-```
-
-#### V2 Victims
-
-```typescript
-// Search victim profiles
-const victims = await client.victims.search({
-  q: 'query',
-  email: 'user@gmail.com',
-  pageSize: 25,
-});
-
-// Get file manifest
-const manifest = await client.victims.getManifest('log_id');
-
-// Download file
-const content = await client.victims.getFile('log_id', 'file_id');
-
-// Download archive
-await client.victims.downloadArchive('log_id', 'output.zip');
-```
-
-#### File Search (Async)
-
-```typescript
-// Create search job
-const job = await client.fileSearch.create('password', {
-  searchMode: 'regex',  // 'literal', 'regex', 'wildcard'
-  maxMatches: 100,
-  includeMatches: true,
-  contextLines: 2,
-});
-
-// Wait for results
-const result = await client.fileSearch.waitForCompletion(job.data.job_id);
-
-// Or use convenience method
-const result = await client.fileSearch.search('api_key', {
-  searchMode: 'literal',
-  maxMatches: 50,
-}, 60000);  // timeout
-```
-
-#### Exports (Async)
-
-```typescript
-// Create export
-const job = await client.exports.create('docs', {
-  format: 'csv',       // 'csv' or 'jsonl'
-  limit: 1000,
-  fields: ['email', 'domain'],
-  search: { query: 'example.com' },
-});
-
-// Wait and download
-const result = await client.exports.waitForCompletion(job.data.job_id);
-const data = await client.exports.download(job.data.job_id);
-
-// Or download to file
-await client.exports.download(job.data.job_id, 'export.csv');
-```
-
-### Error Handling
-
-```typescript
-import {
-  OathNetClient,
-  OathNetError,
-  AuthenticationError,
-  ValidationError,
-  NotFoundError,
-  RateLimitError,
-  QuotaExceededError,
-} from 'oathnet';
-
-try {
-  const results = await client.search.breach('query');
-} catch (error) {
-  if (error instanceof AuthenticationError) {
-    console.log('Invalid API key');
-  } else if (error instanceof QuotaExceededError) {
-    console.log('Quota exceeded');
-  } else if (error instanceof RateLimitError) {
-    console.log('Rate limited - slow down');
-  } else if (error instanceof ValidationError) {
-    console.log(`Invalid parameters: ${error.message}`);
-  } else if (error instanceof NotFoundError) {
-    console.log('Resource not found');
-  } else if (error instanceof OathNetError) {
-    console.log(`API error: ${error.message}`);
-  }
+const criteria = { q: 'user@example.com', page_size: 25, fields: ['email', 'dbname'] };
+const first = await client.breach.search(criteria);
+if (first.success && first.data?.next_cursor) {
+  const second = await client.breach.search({ ...criteria, cursor: first.data.next_cursor });
 }
 ```
 
-## CLI Reference
+`meta.count` describes the returned page. A `meta.total_relation` of `gte` means
+`meta.total` is a lower bound. Read the [pagination guide](https://docs.oathnet.org/guides/pagination)
+for counts and account limits.
 
-```bash
-# Global options
-oathnet --api-key KEY --format json|table|raw COMMAND
+For related lookups, call `search.initSession(query)` and pass the returned
+`data.session.id` as `search_id`. Follow the returned expiry and service
+allowances. A session groups interactive lookups; it does not schedule work or
+make every request free.
 
-# Search commands
-oathnet search breach -q "query" [--cursor CURSOR] [--dbnames name]
-oathnet search stealer -q "query"
-oathnet search init -q "query"
+## Response shapes
 
-# Stealer V2
-oathnet stealer search -q "query" [--domain] [--wildcard] [--has-log-id]
-oathnet stealer subdomain -d "domain.com"
+Most search and lookup methods preserve the `success`, `message`, `data`, and
+`_meta` envelope. Other APIs intentionally return different shapes:
 
-# Victims V2
-oathnet victims search -q "query" [--email] [--ip]
-oathnet victims manifest LOG_ID
-oathnet victims file LOG_ID FILE_ID
-oathnet victims archive LOG_ID
+| Method | Result |
+| --- | --- |
+| `victims.getProperties` | Raw object with `items`, `meta`, and `next_cursor` |
+| `victims.getSummary`, `getManifest`, `getCookies` | Raw endpoint object |
+| `victims.inspectCookieDomain` | Text |
+| `victims.getFile` | Node `Buffer` |
+| `exports.create`, `exports.getStatus`, `fileSearch.create`, `fileSearch.getStatus` | SDK job envelope, access the snapshot at `data` |
+| `bulkSearch.create` | Envelope with `data.job_id` |
+| `bulkSearch.get` | Raw job snapshot |
+| Job lists | Raw object with `count`, `next`, `previous`, and `results` |
+| Monitor reads, writes, and run lists | Raw object or array |
+| Delete methods | `undefined` on HTTP 204 |
 
-# File Search
-oathnet file-search create -e "expression" [--mode literal|regex|wildcard]
-oathnet file-search status JOB_ID
-oathnet file-search search -e "expression" [--timeout 60000]
+Search result lists use `[]` when the API sends `items: null` for no matches.
+The same applies to autocomplete, file metadata, properties, and investigation
+sections. Missing or failed sections keep their original state.
 
-# Exports
-oathnet export create --type docs --format csv [--limit 1000]
-oathnet export status JOB_ID
-oathnet export download JOB_ID -o output.csv
+Breach source fields keep their original JSON values. An `email` or `dbname`
+can be a string, an array, or another source value. Check its type before using
+string or array methods; the SDK does not flatten or coerce records.
 
-# OSINT
-oathnet osint ip IP_ADDRESS
-oathnet osint steam STEAM_ID
-oathnet osint xbox GAMERTAG
-oathnet osint discord user DISCORD_ID
-oathnet osint discord history DISCORD_ID
-oathnet osint discord roblox DISCORD_ID
-oathnet osint roblox [--user-id ID | --username NAME]
-oathnet osint holehe EMAIL
-oathnet osint ghunt EMAIL
-oathnet osint subdomain DOMAIN
-oathnet osint minecraft USERNAME
+The SDK preserves HTTP-200 `success:false` results from enrichment and delivery
+tests. Read the module outcomes or delivery result. HTTP failures throw an
+`OathNetError` subclass with `statusCode`, `responseData`, and the original
+`retryAfter` header when present. Transport failures also use `OathNetError` and
+retain their `code`, with no HTTP status or request headers. Missing headers stay undefined.
 
-# Utility
-oathnet util dbnames -q "linked"
+```typescript
+import { OathNetError, RateLimitError } from 'oathnet';
+
+try {
+  await client.breach.search({ q: 'user@example.com', page_size: 10 });
+} catch (error) {
+  if (error instanceof RateLimitError) console.error(error.retryAfter);
+  if (error instanceof OathNetError) console.error(error.statusCode, error.message);
+  throw error;
+}
 ```
 
-## Configuration
+## Jobs and downloads
 
-API key can be set via:
+Create a job once and retain its ID. An uncertain network outcome after creation
+is a reason to check the job list, not immediately create another job.
 
-1. CLI flag: `--api-key KEY`
-2. Environment variable: `OATHNET_API_KEY`
-
-## Examples
-
-The `examples/` directory contains comprehensive examples:
-
-| Example | Description |
-|---------|-------------|
-| `basic-usage.ts` | Client initialization and simple search |
-| `breach-search.ts` | Breach search with filters and pagination |
-| `stealer-search.ts` | V2 stealer search with log ID access |
-| `victims-search.ts` | Victim profiles, manifests, and file access |
-| `file-search.ts` | Async file search within victim logs |
-| `osint-lookups.ts` | All OSINT methods demonstrated |
-| `exports.ts` | Async export to CSV/JSONL |
-| `error-handling.ts` | Exception patterns and retry logic |
-| `pagination.ts` | Cursor-based pagination patterns |
-
-Run an example:
-
-```bash
-export OATHNET_API_KEY="your-api-key"
-npx ts-node examples/basic-usage.ts
-
-# Or use npm scripts
-npm run example:basic
-npm run example:breach
-npm run example:stealer
+```typescript
+const created = await client.exports.create({
+  service: 'breach', query_config: { q: 'user@example.com' },
+  fields: ['email', 'dbname'], format: 'jsonl', limit: 100,
+});
+if (!created.success || !created.data?.job_id) throw new Error('Export was not created');
+const result = await client.exports.waitForCompletion(created.data.job_id);
+if (result.data?.status !== 'completed') throw new Error(`Export ended with ${result.data?.status}`);
+const bytes = await client.exports.download(created.data.job_id);
 ```
 
-## Development
+Polling helpers follow `next_poll_after_ms`, stop at terminal states, and enforce
+a finite polling deadline. Each HTTP request also uses the client's timeout,
+which defaults to 30 seconds. `exports.export` checks completion before downloading.
+
+Raw helpers reject JSON API errors while preserving JSON attachments. File access
+can return a redacted JSON preview with HTTP 200. Use `victims.getFileResponse`
+to receive `{ body, statusCode, headers }` and check the content type and disposition
+before saving it. `victims.downloadArchiveResponse`, `exports.downloadResponse`,
+and `bulkSearch.downloadResponse` retain the same metadata. Downloads are buffered
+in memory. For large files, use a streaming HTTP client against the same route.
+
+## Enrichment and Monitors
+
+Choose enrichment modules explicitly to control which lookups run:
+
+```typescript
+const result = await client.osint.enrichPost({
+  input: 'example-player', type: 'username', modules: ['twitch'],
+  include_failures: true, timeout: '30s',
+});
+for (const outcome of result.data?.results ?? []) {
+  console.log(outcome.module, outcome.status);
+}
+```
+
+A Monitor stores a reusable query. Creation, manual triggers, and notification
+tests have side effects. Saving a destination first sends a real verification
+notification. See [Monitors](https://docs.oathnet.org/guides/scanners) and
+[Webhooks](https://docs.oathnet.org/guides/webhooks) before creating them.
+
+```typescript
+const monitor = await client.scanners.create({
+  name: 'Example domain', scanner_type: 'breach',
+  query_config: { filter: { field: 'email_domain', operator: 'eq', value: 'example.com' } },
+  notification_type: 'email',
+});
+```
+
+## CLI and complete examples
+
+The CLI covers common search, lookup, file, and export workflows. Use
+`oathnet --help` and each command's `--help` for its supported options. Its command
+set is smaller than the SDK method set above.
 
 ```bash
-# Install dependencies
+oathnet --format json stealer search --domain example.com --page-size 10
+```
+
+Run the [examples](examples/) with the package's `example:*` scripts. They use
+fake search values, print counts, and fail clearly on missing inputs. Victim/file
+examples require `OATHNET_LOG_ID`; enrichment requires `OATHNET_USERNAME`.
+`OATHNET_BASE_URL` can point examples and the CLI at an isolated API.
+
+## Upgrading to 2.0.0
+
+Version 2.0.0 fixes the package entry point, adds enrichment and Monitor
+destination methods, and sends repeated plain query names. Existing camel-case
+and bracketed option aliases still work.
+
+Breach field types now match the JSON returned by the API. Strict TypeScript
+callers that assumed strings need a type guard before calling string methods:
+
+```typescript
+const record = result.data?.items[0];
+if (typeof record?.email === 'string') {
+  const normalizedEmail = record.email.toLowerCase();
+}
+```
+
+An array or another JSON value remains available unchanged on the record.
+`victims.getProperties` is also typed as its actual raw response, so read
+`result.items` directly. Connection failures now use `OathNetError` with a
+transport `code`; HTTP failures retain their status and parsed response data.
+
+## Development and release checks
+
+```bash
 npm install
-
-# Build
+npm test -- --runInBand
 npm run build
-
-# Run tests (requires API key)
-export OATHNET_API_KEY="your-api-key"
-npm test
-
-# Run tests with coverage
-npm run test:coverage
-
-# Run tests in watch mode
-npm run test:watch
-
-# Run CLI in development
-npm run cli -- search breach -q "test"
+npm run check:examples
+npm pack --dry-run
 ```
 
-### Test Structure
+Tests are deterministic by default and block outbound HTTP. The 70-operation
+mapping suite checks method/path selection. The prepared-request checker also
+verifies every documented query, path, and JSON property against an OpenAPI JSON
+file without making network requests:
 
-```
-tests/
-  setup.ts              # Test setup and configuration
-  helpers.ts            # Test utilities and constants
-  client.test.ts        # Client initialization tests
-  services/
-    search.test.ts      # Search service tests
-    osint.test.ts       # OSINT service tests
-    stealer.test.ts     # V2 stealer tests
-    victims.test.ts     # V2 victims tests
-    fileSearch.test.ts  # File search tests
-    exports.test.ts     # Export tests
-    utility.test.ts     # Utility tests
+```bash
+node scripts/check-openapi-parity.cjs /tmp/openapi.json
 ```
 
-## License
+Live tests require all of `OATHNET_RUN_LIVE_TESTS=1`, `OATHNET_API_KEY`, and an
+explicit HTTP loopback `OATHNET_TEST_BASE_URL`. Use dedicated fixture data and a
+proven disposable backend. A passing deterministic suite does not prove live
+provider availability or account entitlements.
 
-MIT License - See LICENSE file for details.
-
-## Support
-
-- Documentation: https://docs.oathnet.org
-- Discord: https://discord.gg/DCjnk9TAMK
-- Email: info@oathnet.org
+`npm pack` builds the package and typechecks the complete examples. Publish only
+after the resulting archive's package import and CLI entry point have been
+verified. The package license is MIT.

@@ -21,10 +21,24 @@ import { BulkSearchService } from './services/bulkSearch';
 import { UtilityService } from './services/utility';
 import { ScannersService } from './services/scanners';
 import { BreachV2Service } from './services/breach';
+import { serializeQuery } from './query';
 
 export interface OathNetClientOptions {
   baseUrl?: string;
   timeout?: number;
+}
+
+export interface OathNetRequestOptions {
+  /** Upper bound for this request, in milliseconds. The client timeout still applies. */
+  timeout?: number;
+  signal?: AbortSignal;
+}
+
+/** File bytes and response metadata, including headers on access previews. */
+export interface DownloadResponse {
+  body: Buffer;
+  statusCode: number;
+  headers: Record<string, string | string[]>;
 }
 
 export class OathNetClient {
@@ -49,24 +63,45 @@ export class OathNetClient {
     }
 
     const baseUrl = options.baseUrl || 'https://oathnet.org/api';
-    const timeout = options.timeout || 30000;
+    const apiOrigin = new URL(baseUrl).origin;
+    const timeout = options.timeout ?? 30000;
 
     this.httpClient = axios.create({
       baseURL: baseUrl,
       timeout: timeout,
+      paramsSerializer: { serialize: serializeQuery },
+      responseType: 'json',
+      beforeRedirect: (redirectOptions: any) => {
+        const hostname = String(redirectOptions.hostname);
+        const urlHostname = hostname.includes(':') && !hostname.startsWith('[') ? `[${hostname}]` : hostname;
+        const redirectedOrigin = new URL(`${redirectOptions.protocol}//${urlHostname}${redirectOptions.port ? `:${redirectOptions.port}` : ''}`).origin;
+        if (redirectedOrigin !== apiOrigin) {
+          for (const key of Object.keys(redirectOptions.headers || {})) {
+            if (key.toLowerCase() === 'x-api-key') delete redirectOptions.headers[key];
+          }
+        }
+      },
       headers: {
         'x-api-key': apiKey,
         'Content-Type': 'application/json',
       },
+    });
+    this.httpClient.interceptors.request.use(config => {
+      const target = new URL(config.url || '', `${config.baseURL?.replace(/\/$/, '')}/`);
+      if (target.origin !== apiOrigin) config.headers.delete('x-api-key');
+      return config;
     });
   }
 
   /**
    * Make a GET request to the API
    */
-  async get<T>(path: string, params?: Record<string, any>): Promise<T> {
+  async get<T>(path: string, params?: Record<string, any>, options: OathNetRequestOptions = {}): Promise<T> {
     try {
-      const response = await this.httpClient.get<T>(path, { params });
+      const clientTimeout = this.httpClient.defaults.timeout;
+      const timeout = options.timeout === undefined ? undefined
+        : clientTimeout && clientTimeout > 0 ? Math.min(clientTimeout, options.timeout) : options.timeout;
+      const response = await this.httpClient.get<T>(path, { params, signal: options.signal, ...(timeout !== undefined ? { timeout } : {}) });
       return this.handleResponse(response);
     } catch (error) {
       throw this.handleError(error);
@@ -113,11 +148,20 @@ export class OathNetClient {
    * Download raw bytes from the API
    */
   async getRaw(path: string): Promise<Buffer> {
+    return (await this.getRawResponse(path)).body;
+  }
+
+  /** Download bytes while retaining content type, filename, and access headers. */
+  async getRawResponse(path: string): Promise<DownloadResponse> {
     try {
       const response = await this.httpClient.get(path, {
         responseType: 'arraybuffer',
       });
-      return Buffer.from(response.data);
+      this.throwIfJsonDownloadError(response);
+      const headers = Object.fromEntries(Object.entries(response.headers)
+        .filter(([, value]) => value !== undefined && value !== null && value !== false)
+        .map(([key, value]) => [key.toLowerCase(), Array.isArray(value) ? value.map(String) : String(value)]));
+      return { body: Buffer.from(response.data), statusCode: response.status, headers };
     } catch (error) {
       throw this.handleError(error);
     }
@@ -135,7 +179,11 @@ export class OathNetClient {
           Accept: 'text/plain',
         },
       });
-      return this.handleResponse(response);
+      this.throwIfJsonDownloadError(response);
+      if (typeof response.data !== 'string') {
+        throw new OathNetError('Expected a text response', response.status);
+      }
+      return response.data;
     } catch (error) {
       throw this.handleError(error);
     }
@@ -145,40 +193,66 @@ export class OathNetClient {
     if (response.status === 204 || response.status === 205) {
       return undefined as T;
     }
+    if (response.data === null || typeof response.data !== 'object') {
+      throw new OathNetError('Expected a JSON object or array in the API response', response.status);
+    }
     return response.data;
+  }
+
+  private throwIfJsonDownloadError(response: AxiosResponse): void {
+    if (response.headers['content-disposition']) return;
+    const contentType = String(response.headers['content-type'] || '').split(';')[0].trim();
+    if (contentType !== 'application/json' && !contentType.endsWith('+json')) return;
+    let payload: any = response.data;
+    if (Buffer.isBuffer(payload)) payload = payload.toString('utf8');
+    if (typeof payload === 'string') {
+      try { payload = JSON.parse(payload); } catch { return; }
+    }
+    if (payload?.success === false) {
+      const message = typeof payload.message === 'string' ? payload.message : 'Download returned an API error';
+      throw new OathNetError(message, response.status, payload);
+    }
   }
 
   private handleError(error: any): Error {
     if (axios.isAxiosError(error) && error.response) {
       const status = error.response.status;
-      const data = error.response.data as any;
-      const message = data?.message || data?.error || error.message;
-
-      // Check for auth errors in response message
-      const lowerMessage = message?.toLowerCase() ?? '';
-      if (
-        lowerMessage.includes('api key') ||
-        lowerMessage.includes('invalid api key') ||
-        lowerMessage.includes('authentication credentials')
-      ) {
-        return new AuthenticationError(message, data);
+      let data: any = error.response.data;
+      if (Buffer.isBuffer(data) || data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+        data = Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : data as Uint8Array).toString('utf8');
       }
-
+      if (typeof data === 'string') {
+        try { data = JSON.parse(data); } catch { /* Preserve non-JSON error text. */ }
+      }
+      const message = [data?.message, data?.error, data?.detail, error.message]
+        .find(value => typeof value === 'string' && value.length > 0) || `HTTP ${status}`;
+      let mapped: OathNetError;
       switch (status) {
         case 401:
-          return new AuthenticationError(message, data);
+          mapped = new AuthenticationError(message, data);
+          break;
         case 400:
-          return new ValidationError(message, data);
+          mapped = new ValidationError(message, data);
+          break;
         case 404:
-          return new NotFoundError(message, data);
+          mapped = new NotFoundError(message, data);
+          break;
         case 429:
-          if (message?.toLowerCase().includes('quota')) {
-            return new QuotaExceededError(message, data);
-          }
-          return new RateLimitError(message, data);
+          mapped = message.toLowerCase().includes('quota')
+            ? new QuotaExceededError(message, data)
+            : new RateLimitError(message, data);
+          break;
         default:
-          return new OathNetError(message, status, data);
+          mapped = new OathNetError(message, status, data);
       }
+      const retryAfter = error.response.headers?.['retry-after'];
+      if (retryAfter !== undefined && retryAfter !== null) mapped.retryAfter = String(retryAfter);
+      return mapped;
+    }
+    if (axios.isAxiosError(error)) {
+      const mapped = new OathNetError(error.message);
+      mapped.code = error.code;
+      return mapped;
     }
     return error;
   }

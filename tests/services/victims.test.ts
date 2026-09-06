@@ -4,7 +4,7 @@
 
 import { OathNetClient } from '../../src';
 import { VictimsService } from '../../src/services/victims';
-import { getApiKey, TEST_DATA } from '../helpers';
+import { getApiKey, getTestBaseUrl, liveIt, TEST_DATA } from '../helpers';
 import { StructuredFilterNode } from '../../src/types';
 
 describe('VictimsService', () => {
@@ -28,7 +28,7 @@ describe('VictimsService', () => {
   beforeAll(() => {
     const apiKey = getApiKey();
     if (apiKey) {
-      client = new OathNetClient(apiKey);
+      client = new OathNetClient(apiKey, { baseUrl: getTestBaseUrl() });
     }
   });
 
@@ -113,26 +113,26 @@ describe('VictimsService', () => {
         service_count_max: 8,
         search_id: 'session-123',
         view: 'enriched',
-        'email[]': ['alice@example.com'],
-        'email_domain[]': ['example.com'],
-        'ip[]': ['203.0.113.11'],
-        'hwid[]': ['hwid-1'],
-        'discord_id[]': ['1234567890'],
-        'username[]': ['alice'],
-        'country[]': ['US'],
-        'city[]': ['New York'],
-        'os[]': ['Windows'],
-        'service[]': ['discord'],
-        'steam_id[]': ['steam-1'],
-        'steam_name[]': ['AliceSteam'],
-        'phone[]': ['+15551234567'],
-        'domain[]': ['example.com'],
-        'subdomain[]': ['accounts.example.com'],
-        'identity_state[]': ['active'],
-        'victim_ip[]': ['198.51.100.4'],
-        'antivirus[]': ['defender'],
-        'infection_path[]': ['C:/Users/Alice'],
-        'fields[]': ['log_id', 'device_users'],
+        'email': ['alice@example.com'],
+        'email_domain': ['example.com'],
+        'ip': ['203.0.113.11'],
+        'hwid': ['hwid-1'],
+        'discord_id': ['1234567890'],
+        'username': ['alice'],
+        'country': ['US'],
+        'city': ['New York'],
+        'os': ['Windows'],
+        'service': ['discord'],
+        'steam_id': ['steam-1'],
+        'steam_name': ['AliceSteam'],
+        'phone': ['+15551234567'],
+        'domain': ['example.com'],
+        'subdomain': ['accounts.example.com'],
+        'identity_state': ['active'],
+        'victim_ip': ['198.51.100.4'],
+        'antivirus': ['defender'],
+        'infection_path': ['C:/Users/Alice'],
+        'fields': ['log_id', 'device_users'],
       });
     });
 
@@ -172,7 +172,7 @@ describe('VictimsService', () => {
 
       expect(result.data?.items[0].log_id).toBe('log-123');
       expect(post).toHaveBeenCalledWith(
-        '/service/v2/victims/search?cursor=cursor%2Fwith+space&page_size=50&sort=-pwned_at&from=2026-01-01T00%3A00%3A00Z&to=2026-01-31T23%3A59%3A59Z&date_field=pwned_at&search_id=session-post&view=enriched&fields%5B%5D=log_id&fields%5B%5D=services',
+        '/service/v2/victims/search?cursor=cursor%2Fwith+space&page_size=50&sort=-pwned_at&from=2026-01-01T00%3A00%3A00Z&to=2026-01-31T23%3A59%3A59Z&date_field=pwned_at&search_id=session-post&view=enriched&fields=log_id&fields=services',
         {
           filter,
           q: 'discord',
@@ -284,11 +284,8 @@ describe('VictimsService', () => {
     it('gets one victim property set with encoded log_id and filters', async () => {
       const { get, service } = createService();
       get.mockResolvedValue({
-        success: true,
-        data: {
-          items: [{ log_id: 'log/with space', service: 'telegram' }],
-          meta: { count: 1, took_ms: 2 },
-        },
+        items: [{ log_id: 'log/with space', service: 'telegram' }],
+        meta: { count: 1, took_ms: 2 },
       });
 
       const result = await service.getVictimPropertiesV2('log/with space', {
@@ -297,7 +294,7 @@ describe('VictimsService', () => {
         searchId: 'session-123',
       });
 
-      expect(result.data?.items?.[0].service).toBe('telegram');
+      expect(result.items?.[0].service).toBe('telegram');
       expect(get).toHaveBeenCalledWith(
         '/service/v2/victims/log%2Fwith%20space/properties',
         {
@@ -428,10 +425,9 @@ describe('VictimsService', () => {
   });
 
   describe('search', () => {
-    it('should search victim profiles', async () => {
+    liveIt('should search victim profiles', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.victims.search(TEST_DATA.victimsQuery, {
@@ -441,10 +437,9 @@ describe('VictimsService', () => {
       expect(result.data).toBeDefined();
     });
 
-    it('should support cursor pagination', async () => {
+    liveIt('should support cursor pagination', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result1 = await client.victims.search(TEST_DATA.victimsQuery, {
@@ -461,10 +456,9 @@ describe('VictimsService', () => {
       }
     });
 
-    it('should support email filter', async () => {
+    liveIt('should support email filter', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.victims.search('', {
@@ -474,10 +468,9 @@ describe('VictimsService', () => {
       expect(result.success).toBe(true);
     });
 
-    it('should support wildcard search', async () => {
+    liveIt('should support wildcard search', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.victims.search('gmail', {
@@ -489,10 +482,9 @@ describe('VictimsService', () => {
   });
 
   describe('getManifest', () => {
-    it('should get victim manifest', async () => {
+    liveIt('should get victim manifest', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       // First get a log ID from search
@@ -505,8 +497,7 @@ describe('VictimsService', () => {
       )?.log_id;
 
       if (!logId) {
-        console.log('Skipping: No log ID available');
-        return;
+        throw new Error('Required live fixture unavailable: No log ID available');
       }
 
       const result = await client.victims.getManifest(logId);
@@ -515,10 +506,9 @@ describe('VictimsService', () => {
   });
 
   describe('getFile', () => {
-    it('should get victim file content', async () => {
+    liveIt('should get victim file content', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       // First get a log ID and file ID from manifest
@@ -531,38 +521,31 @@ describe('VictimsService', () => {
       )?.log_id;
 
       if (!logId) {
-        console.log('Skipping: No log ID available');
-        return;
+        throw new Error('Required live fixture unavailable: No log ID available');
       }
 
-      try {
-        const manifest = await client.victims.getManifest(logId);
+      const manifest = await client.victims.getManifest(logId);
 
-        // Find a file in the tree
-        const findFile = (node: any): string | null => {
-          if (node?.type === 'file' && node?.id) return node.id;
-          if (node?.children) {
-            for (const child of node.children) {
-              const found = findFile(child);
-              if (found) return found;
-            }
+      // Find a file in the tree
+      const findFile = (node: any): string | null => {
+        if (node?.type === 'file' && node?.id) return node.id;
+        if (node?.children) {
+          for (const child of node.children) {
+            const found = findFile(child);
+            if (found) return found;
           }
-          return null;
-        };
-
-        const fileId = manifest?.victim_tree ? findFile(manifest.victim_tree) : null;
-
-        if (!fileId) {
-          console.log('Skipping: No file ID available');
-          return;
         }
+        return null;
+      };
 
-        const content = await client.victims.getFile(logId, fileId);
-        expect(content).toBeInstanceOf(Buffer);
-      } catch (error) {
-        // Manifest may not be available for all logs
-        console.log('Skipping: Manifest not available');
+      const fileId = manifest?.victim_tree ? findFile(manifest.victim_tree) : null;
+
+      if (!fileId) {
+        throw new Error('Required live fixture unavailable: No file ID available');
       }
+
+      const content = await client.victims.getFile(logId, fileId);
+      expect(content).toBeInstanceOf(Buffer);
     });
   });
 });

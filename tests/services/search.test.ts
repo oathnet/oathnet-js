@@ -4,7 +4,7 @@
 
 import { OathNetClient } from '../../src';
 import { SearchService } from '../../src/services/search';
-import { getApiKey, TEST_DATA } from '../helpers';
+import { getApiKey, getTestBaseUrl, liveIt, TEST_DATA } from '../helpers';
 
 describe('SearchService', () => {
   let client: OathNetClient | null = null;
@@ -23,15 +23,14 @@ describe('SearchService', () => {
   beforeAll(() => {
     const apiKey = getApiKey();
     if (apiKey) {
-      client = new OathNetClient(apiKey);
+      client = new OathNetClient(apiKey, { baseUrl: getTestBaseUrl() });
     }
   });
 
   describe('breach', () => {
-    it('should search breach database', async () => {
+    liveIt('should search breach database', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.search.breach(TEST_DATA.breachQuery);
@@ -40,10 +39,9 @@ describe('SearchService', () => {
       expect(result.data?.results_found).toBeGreaterThanOrEqual(0);
     });
 
-    it('should support cursor pagination', async () => {
+    liveIt('should support cursor pagination', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.search.breach(TEST_DATA.breachQuery);
@@ -57,10 +55,9 @@ describe('SearchService', () => {
       }
     });
 
-    it('should support database filter', async () => {
+    liveIt('should support database filter', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.search.breach('ahmed', {
@@ -71,10 +68,9 @@ describe('SearchService', () => {
   });
 
   describe('stealer', () => {
-    it('should search stealer database', async () => {
+    liveIt('should search stealer database', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.search.stealer('diddy');
@@ -83,10 +79,9 @@ describe('SearchService', () => {
       expect(result.data?.results_found).toBeGreaterThanOrEqual(0);
     });
 
-    it('should return LOG field in results', async () => {
+    liveIt('should return LOG field in results', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.search.stealer('diddy');
@@ -177,10 +172,9 @@ describe('SearchService', () => {
       });
     });
 
-    it('should initialize search session', async () => {
+    liveIt('should initialize search session', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.search.initSession('test@example.com');

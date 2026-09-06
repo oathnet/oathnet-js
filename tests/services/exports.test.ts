@@ -4,7 +4,7 @@
 
 import { OathNetClient } from '../../src';
 import { ExportsService } from '../../src/services/exports';
-import { getApiKey } from '../helpers';
+import { getApiKey, getTestBaseUrl, liveIt, TEST_DATA } from '../helpers';
 
 describe('ExportsService', () => {
   const createService = () => {
@@ -25,7 +25,7 @@ describe('ExportsService', () => {
   beforeAll(() => {
     const apiKey = getApiKey();
     if (apiKey) {
-      client = new OathNetClient(apiKey);
+      client = new OathNetClient(apiKey, { baseUrl: getTestBaseUrl() });
     }
   });
 
@@ -131,10 +131,9 @@ describe('ExportsService', () => {
   });
 
   describe('create', () => {
-    it('should create docs export job', async () => {
+    liveIt('should create docs export job', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.exports.create('docs', {
@@ -147,10 +146,9 @@ describe('ExportsService', () => {
       expect(result.data?.job_id).toBeDefined();
     });
 
-    it('should create victims export job', async () => {
+    liveIt('should create victims export job', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.exports.create('victims', {
@@ -162,10 +160,9 @@ describe('ExportsService', () => {
       expect(result.data?.job_id).toBeDefined();
     });
 
-    it('should support CSV format', async () => {
+    liveIt('should support CSV format', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.exports.create('docs', {
@@ -176,10 +173,9 @@ describe('ExportsService', () => {
       expect(result.success).toBe(true);
     });
 
-    it('should support field selection', async () => {
+    liveIt('should support field selection', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.exports.create('docs', {
@@ -193,10 +189,9 @@ describe('ExportsService', () => {
   });
 
   describe('getStatus', () => {
-    it('should get export job status', async () => {
+    liveIt('should get export job status', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const job = await client.exports.create('docs', {
@@ -236,20 +231,23 @@ describe('ExportsService', () => {
             status: 'completed',
           },
         });
-      const sleep = jest
-        .spyOn(service as any, 'sleep')
-        .mockResolvedValue(undefined);
-
-      const result = await service.waitForCompletion('export-1', 1000, 10000);
-
-      expect(result.data?.status).toBe('completed');
-      expect(sleep).toHaveBeenCalledWith(5000);
+      jest.useFakeTimers();
+      try {
+        const waiting = service.waitForCompletion('export-1', 1000, 10000);
+        await jest.advanceTimersByTimeAsync(4999);
+        expect(get).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(1);
+        const result = await waiting;
+        expect(result.data?.status).toBe('completed');
+        expect(get).toHaveBeenCalledTimes(2);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
-    it('should wait for export completion', async () => {
+    liveIt('should wait for export completion', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const job = await client.exports.create('docs', {
@@ -274,8 +272,24 @@ describe('ExportsService', () => {
   });
 
   describe('download', () => {
-    it.skip('should download completed export', async () => {
-      // Skipping: Export download API has known issues (500 error)
-    });
+    liveIt('should download completed export', async () => {
+      if (!client) throw new Error('Required live fixture unavailable: API client');
+      const created = await client.exports.create({
+        service: 'breach', format: 'jsonl', limit: 2,
+        fields: ['email', 'dbname'], query_config: { q: TEST_DATA.breachQuery },
+      });
+      const jobId = created.data?.job_id;
+      if (!created.success || !jobId) throw new Error('Export job was not created');
+      const completed = await client.exports.waitForCompletion(jobId, 100, 15000);
+      expect(completed.data?.status).toBe('completed');
+      const response = await client.exports.downloadResponse(jobId);
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-disposition']).toContain('attachment');
+      expect(response.body.length).toBeGreaterThan(0);
+      const records = response.body.toString('utf8').trim().split('\n').map(line => JSON.parse(line));
+      expect(records.length).toBeGreaterThan(0);
+      expect(records.length).toBeLessThanOrEqual(2);
+      expect(records.every(record => Object.prototype.hasOwnProperty.call(record, 'email'))).toBe(true);
+    }, 20000);
   });
 });

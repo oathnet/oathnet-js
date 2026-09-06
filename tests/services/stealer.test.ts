@@ -4,7 +4,7 @@
 
 import { OathNetClient } from '../../src';
 import { StealerV2Service } from '../../src/services/stealer';
-import { getApiKey, TEST_DATA } from '../helpers';
+import { getApiKey, getTestBaseUrl, liveIt, TEST_DATA } from '../helpers';
 import {
   StructuredFilterNode,
   V2InvestigationSearchRequest,
@@ -27,7 +27,7 @@ describe('StealerV2Service', () => {
   beforeAll(() => {
     const apiKey = getApiKey();
     if (apiKey) {
-      client = new OathNetClient(apiKey);
+      client = new OathNetClient(apiKey, { baseUrl: getTestBaseUrl() });
     }
   });
 
@@ -104,21 +104,21 @@ describe('StealerV2Service', () => {
         filter_id: '0123456789abcdef01234567',
         search_id: 'session-123',
         view: 'enriched',
-        'domain[]': ['example.com'],
-        'subdomain[]': ['accounts.example.com'],
-        'username[]': ['alice'],
-        'password[]': ['secret'],
-        'password_hash[]': ['sha256:value'],
-        'path[]': ['/Users/Alice/AppData'],
-        'email[]': ['alice@example.com'],
-        'email_domain[]': ['example.com'],
-        'ip[]': ['203.0.113.10'],
-        'hwid[]': ['hwid-1'],
-        'discord_id[]': ['1234567890'],
-        'source_type[]': ['stealer'],
-        'archive_hash[]': ['archive-hash'],
-        'canonical_credential_id[]': ['cred-1'],
-        'fields[]': ['url_str', 'domain'],
+        'domain': ['example.com'],
+        'subdomain': ['accounts.example.com'],
+        'username': ['alice'],
+        'password': ['secret'],
+        'password_hash': ['sha256:value'],
+        'path': ['/Users/Alice/AppData'],
+        'email': ['alice@example.com'],
+        'email_domain': ['example.com'],
+        'ip': ['203.0.113.10'],
+        'hwid': ['hwid-1'],
+        'discord_id': ['1234567890'],
+        'source_type': ['stealer'],
+        'archive_hash': ['archive-hash'],
+        'canonical_credential_id': ['cred-1'],
+        'fields': ['url_str', 'domain'],
       });
     });
 
@@ -158,7 +158,7 @@ describe('StealerV2Service', () => {
 
       expect(result.data?.items[0].id).toBe('cred-1');
       expect(post).toHaveBeenCalledWith(
-        '/service/v2/stealer/search?cursor=cursor%2Fwith+space&page_size=50&sort=-pwned_at&from=2026-01-01T00%3A00%3A00Z&to=2026-01-31T23%3A59%3A59Z&date_field=pwned_at&search_id=session-post&view=enriched&fields%5B%5D=url_str&fields%5B%5D=password',
+        '/service/v2/stealer/search?cursor=cursor%2Fwith+space&page_size=50&sort=-pwned_at&from=2026-01-01T00%3A00%3A00Z&to=2026-01-31T23%3A59%3A59Z&date_field=pwned_at&search_id=session-post&view=enriched&fields=url_str&fields=password',
         {
           filter,
           q: 'example.com',
@@ -470,10 +470,9 @@ describe('StealerV2Service', () => {
   });
 
   describe('search', () => {
-    it('should search V2 stealer database', async () => {
+    liveIt('should search V2 stealer database', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.stealer.search(TEST_DATA.stealerQuery, {
@@ -483,10 +482,9 @@ describe('StealerV2Service', () => {
       expect(result.data).toBeDefined();
     });
 
-    it('should support domain filter', async () => {
+    liveIt('should support domain filter', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.stealer.search('', {
@@ -496,10 +494,9 @@ describe('StealerV2Service', () => {
       expect(result.success).toBe(true);
     });
 
-    it('should support has_log_id filter', async () => {
+    liveIt('should support has_log_id filter', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.stealer.search(TEST_DATA.stealerQuery, {
@@ -576,14 +573,23 @@ describe('StealerV2Service', () => {
       });
     });
 
-    it.skip('should support cursor pagination', async () => {
-      // Skipping: V2 stealer cursor pagination has known issues
+    liveIt('should support cursor pagination', async () => {
+      if (!client) throw new Error('Required live fixture unavailable: API client');
+      const options = { q: TEST_DATA.stealerQuery, page_size: 1 };
+      const first = await client.stealer.searchStealerV2(options);
+      expect(first.success).toBe(true);
+      expect(first.data?.items).toHaveLength(1);
+      const cursor = first.data?.next_cursor;
+      if (!cursor) throw new Error('Seed at least two matching stealer records for pagination');
+      const second = await client.stealer.searchStealerV2({ ...options, cursor });
+      expect(second.success).toBe(true);
+      expect(second.data?.items).toHaveLength(1);
+      expect(second.data?.items).not.toEqual(first.data?.items);
     });
 
-    it('should support wildcard search', async () => {
+    liveIt('should support wildcard search', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.stealer.search('gmail', {
@@ -595,10 +601,9 @@ describe('StealerV2Service', () => {
   });
 
   describe('subdomain', () => {
-    it('should extract subdomains from stealer data', async () => {
+    liveIt('should extract subdomains from stealer data', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.stealer.subdomain('google.com');
@@ -606,10 +611,9 @@ describe('StealerV2Service', () => {
       expect(result.data).toBeDefined();
     });
 
-    it('should support query filter', async () => {
+    liveIt('should support query filter', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const result = await client.stealer.subdomain('google.com', 'mail');

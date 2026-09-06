@@ -20,12 +20,14 @@ export interface BreachSearchOptions {
   cursor?: string;
   dbnames?: string;
   searchId?: string;
+  search_id?: string;
 }
 
 export interface StealerSearchOptions {
   cursor?: string;
   dbnames?: string;
   searchId?: string;
+  search_id?: string;
 }
 
 export class SearchService {
@@ -64,7 +66,7 @@ export class SearchService {
     const params: Record<string, any> = { q: query };
     if (options.cursor) params.cursor = options.cursor;
     if (options.dbnames) params.dbnames = options.dbnames;
-    if (options.searchId) params.search_id = options.searchId;
+    if (options.searchId !== undefined || options.search_id !== undefined) params.search_id = options.searchId ?? options.search_id;
 
     return this.client.get<ApiResponse<BreachSearchData>>(
       '/service/search-breach',
@@ -82,7 +84,7 @@ export class SearchService {
     const params: Record<string, any> = { q: query };
     if (options.cursor) params.cursor = options.cursor;
     if (options.dbnames) params.dbnames = options.dbnames;
-    if (options.searchId) params.search_id = options.searchId;
+    if (options.searchId !== undefined || options.search_id !== undefined) params.search_id = options.searchId ?? options.search_id;
 
     return this.client.get<ApiResponse<StealerSearchData>>(
       '/service/search-stealer',

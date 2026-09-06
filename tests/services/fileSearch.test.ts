@@ -5,7 +5,7 @@
 
 import { OathNetClient } from '../../src';
 import { FileSearchService } from '../../src/services/fileSearch';
-import { getApiKey } from '../helpers';
+import { getApiKey, getTestBaseUrl, liveIt } from '../helpers';
 
 /**
  * Helper to get log_ids from stealer search (with hasLogId filter)
@@ -45,7 +45,7 @@ describe('FileSearchService', () => {
   beforeAll(() => {
     const apiKey = getApiKey();
     if (apiKey) {
-      client = new OathNetClient(apiKey);
+      client = new OathNetClient(apiKey, { baseUrl: getTestBaseUrl() });
     }
   });
 
@@ -134,16 +134,14 @@ describe('FileSearchService', () => {
   });
 
   describe('create', () => {
-    it('should create file search job with log IDs', async () => {
+    liveIt('should create file search job with log IDs', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const result = await client.fileSearch.create('password', {
@@ -156,16 +154,14 @@ describe('FileSearchService', () => {
       expect(result.data?.job_id).toBeDefined();
     });
 
-    it('should create file search with regex mode', async () => {
+    liveIt('should create file search with regex mode', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const result = await client.fileSearch.create('pass(word|wd)', {
@@ -178,16 +174,14 @@ describe('FileSearchService', () => {
       expect(result.data?.job_id).toBeDefined();
     });
 
-    it('should create file search with wildcard mode', async () => {
+    liveIt('should create file search with wildcard mode', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const result = await client.fileSearch.create('*@gmail.com', {
@@ -200,16 +194,14 @@ describe('FileSearchService', () => {
       expect(result.data?.job_id).toBeDefined();
     });
 
-    it('should create file search with file pattern filter', async () => {
+    liveIt('should create file search with file pattern filter', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const result = await client.fileSearch.create('password', {
@@ -222,16 +214,14 @@ describe('FileSearchService', () => {
       expect(result.data).toBeDefined();
     });
 
-    it('should create file search with context lines', async () => {
+    liveIt('should create file search with context lines', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const result = await client.fileSearch.create('password', {
@@ -244,16 +234,14 @@ describe('FileSearchService', () => {
       expect(result.data).toBeDefined();
     });
 
-    it('should create case-sensitive file search', async () => {
+    liveIt('should create case-sensitive file search', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const result = await client.fileSearch.create('Password', {
@@ -268,16 +256,14 @@ describe('FileSearchService', () => {
   });
 
   describe('getStatus', () => {
-    it('should get job status', async () => {
+    liveIt('should get job status', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const job = await client.fileSearch.create('password', {
@@ -286,8 +272,7 @@ describe('FileSearchService', () => {
       });
 
       if (!job.data?.job_id) {
-        console.log('Skipping: No job ID returned');
-        return;
+        throw new Error('Required live fixture unavailable: No job ID returned');
       }
 
       const status = await client.fileSearch.getStatus(job.data.job_id);
@@ -318,26 +303,28 @@ describe('FileSearchService', () => {
             status: 'completed',
           },
         });
-      const sleep = jest
-        .spyOn(service as any, 'sleep')
-        .mockResolvedValue(undefined);
-
-      const result = await service.waitForCompletion('job-1', 1000, 10000);
-
-      expect(result.data?.status).toBe('completed');
-      expect(sleep).toHaveBeenCalledWith(5000);
+      jest.useFakeTimers();
+      try {
+        const waiting = service.waitForCompletion('job-1', 1000, 10000);
+        await jest.advanceTimersByTimeAsync(4999);
+        expect(get).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(1);
+        const result = await waiting;
+        expect(result.data?.status).toBe('completed');
+        expect(get).toHaveBeenCalledTimes(2);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
-    it('should wait for job completion', async () => {
+    liveIt('should wait for job completion', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const job = await client.fileSearch.create('password', {
@@ -347,8 +334,7 @@ describe('FileSearchService', () => {
       });
 
       if (!job.data?.job_id) {
-        console.log('Skipping: No job ID returned');
-        return;
+        throw new Error('Required live fixture unavailable: No job ID returned');
       }
 
       const result = await client.fileSearch.waitForCompletion(
@@ -363,16 +349,14 @@ describe('FileSearchService', () => {
   });
 
   describe('search', () => {
-    it('should create and wait for results', async () => {
+    liveIt('should create and wait for results', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       const result = await client.fileSearch.search('password', {
@@ -387,10 +371,9 @@ describe('FileSearchService', () => {
   });
 
   describe('error handling', () => {
-    it('should handle invalid job ID', async () => {
+    liveIt('should handle invalid job ID', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       await expect(
@@ -398,16 +381,14 @@ describe('FileSearchService', () => {
       ).rejects.toThrow();
     });
 
-    it('should handle empty expression', async () => {
+    liveIt('should handle empty expression', async () => {
       if (!client) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
       const logIds = await getLogIds(client);
       if (!logIds.length) {
-        console.log('Skipping: No log IDs available from stealer search');
-        return;
+        throw new Error('Required live fixture unavailable: No log IDs available from stealer search');
       }
 
       await expect(

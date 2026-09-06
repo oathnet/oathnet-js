@@ -9,8 +9,25 @@ import { OathNetClient } from '../src';
  * Returns undefined if not set, allowing tests to skip.
  */
 export function getApiKey(): string | undefined {
-  return process.env.OATHNET_API_KEY;
+  if (process.env.OATHNET_RUN_LIVE_TESTS !== '1') return undefined;
+  getTestBaseUrl();
+  const key = process.env.OATHNET_API_KEY;
+  if (!key) throw new Error('Set OATHNET_API_KEY for authorized isolated live tests');
+  return key;
 }
+
+/** Live tests require an explicitly configured loopback API and disposable data. */
+export function getTestBaseUrl(): string {
+  const value = process.env.OATHNET_TEST_BASE_URL;
+  if (!value) throw new Error('Set OATHNET_TEST_BASE_URL for authorized isolated live tests');
+  const url = new URL(value);
+  if (!['127.0.0.1', '[::1]'].includes(url.hostname) || url.protocol !== 'http:' || !url.port) {
+    throw new Error('SDK live tests require an HTTP loopback API target with an explicit port');
+  }
+  return value;
+}
+
+export const liveIt = process.env.OATHNET_RUN_LIVE_TESTS === '1' ? it : it.skip;
 
 /**
  * Create a test client.
@@ -21,7 +38,7 @@ export function createTestClient(): OathNetClient | null {
   if (!apiKey) {
     return null;
   }
-  return new OathNetClient(apiKey);
+  return new OathNetClient(apiKey, { baseUrl: getTestBaseUrl() });
 }
 
 /**
@@ -55,31 +72,31 @@ export function sleep(ms: number): Promise<void> {
  * Test data constants
  */
 export const TEST_DATA = {
-  // Known working Discord IDs
-  discordId: '300760994454437890',
-  discordIdWithHistory: '1375046349392974005',
-  discordIdWithRoblox: '1205957884584656927',
+  // Fixture Discord IDs
+  discordId: '123456789012345678',
+  discordIdWithHistory: '123456789012345678',
+  discordIdWithRoblox: '123456789012345678',
 
-  // Known working Steam ID
-  steamId: '1100001586a2b38',
+  // Fixture Steam ID
+  steamId: '76561198000000000',
 
-  // Known working Xbox gamertag
-  xboxGamertag: 'ethan',
+  // Fixture Xbox gamertag
+  xboxGamertag: 'example-player',
 
-  // Known working Roblox username
-  robloxUsername: 'chris',
+  // Fixture Roblox username
+  robloxUsername: 'example-player',
 
   // Test email for holehe
-  holeheEmail: 'ethan_lewis_196@hotmail.co.uk',
+  holeheEmail: 'user@example.com',
 
   // Test IP address
-  testIp: '174.235.65.156',
+  testIp: '192.0.2.1',
 
   // Test domain for subdomain extraction
-  testDomain: 'limabean.co.za',
+  testDomain: 'example.com',
 
   // Breach search queries
-  breachQuery: 'winterfox',
-  stealerQuery: 'gmail.com',
-  victimsQuery: 'gmail',
+  breachQuery: process.env.OATHNET_TEST_BREACH_QUERY || 'user@example.com',
+  stealerQuery: process.env.OATHNET_TEST_STEALER_QUERY || 'example.com',
+  victimsQuery: process.env.OATHNET_TEST_VICTIMS_QUERY || 'example.com',
 };

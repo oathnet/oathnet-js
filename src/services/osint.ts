@@ -16,14 +16,24 @@ import {
   GHuntData,
   ExtractSubdomainData,
   MinecraftHistoryData,
+  EnrichmentRequest,
+  EnrichmentResponse,
 } from '../types';
 
 export interface OSINTRequestOptions {
   searchId?: string;
+  search_id?: string;
+}
+
+export interface SubdomainRequestOptions extends OSINTRequestOptions {
+  alive?: boolean;
+  is_alive?: boolean;
+  isAlive?: boolean;
 }
 
 export interface RobloxUserinfoOptions extends OSINTRequestOptions {
   userId?: string;
+  user_id?: string;
   username?: string;
 }
 
@@ -34,7 +44,8 @@ export class OSINTService {
     params: Record<string, any>,
     options: OSINTRequestOptions = {}
   ): Record<string, any> {
-    if (options.searchId !== undefined) params.search_id = options.searchId;
+    const searchId = options.searchId ?? options.search_id;
+    if (searchId !== undefined) params.search_id = searchId;
     return params;
   }
 
@@ -123,8 +134,8 @@ export class OSINTService {
     options: RobloxUserinfoOptions
   ): Promise<ApiResponse<RobloxUserData>> {
     const params: Record<string, any> = {};
-    if (options.userId) params.user_id = options.userId;
-    if (options.username) params.username = options.username;
+    if (options.userId !== undefined || options.user_id !== undefined) params.user_id = options.userId ?? options.user_id;
+    if (options.username !== undefined) params.username = options.username;
 
     return this.client.get<ApiResponse<RobloxUserData>>(
       '/service/roblox-userinfo',
@@ -163,23 +174,27 @@ export class OSINTService {
    */
   async extractSubdomain(
     domain: string,
-    options?: OSINTRequestOptions
+    options?: SubdomainRequestOptions
   ): Promise<ApiResponse<ExtractSubdomainData>>;
   async extractSubdomain(
     domain: string,
     isAlive?: boolean,
-    options?: OSINTRequestOptions
+    options?: SubdomainRequestOptions
   ): Promise<ApiResponse<ExtractSubdomainData>>;
   async extractSubdomain(
     domain: string,
-    isAliveOrOptions?: boolean | OSINTRequestOptions,
-    options: OSINTRequestOptions = {}
+    isAliveOrOptions?: boolean | SubdomainRequestOptions,
+    options: SubdomainRequestOptions = {}
   ): Promise<ApiResponse<ExtractSubdomainData>> {
     const params: Record<string, any> = { domain };
     const requestOptions =
       typeof isAliveOrOptions === 'object' ? isAliveOrOptions : options;
     if (typeof isAliveOrOptions === 'boolean') {
       params.is_alive = isAliveOrOptions;
+    } else {
+      if (requestOptions.alive !== undefined) params.alive = requestOptions.alive;
+      const isAlive = requestOptions.is_alive ?? requestOptions.isAlive;
+      if (isAlive !== undefined) params.is_alive = isAlive;
     }
 
     return this.client.get<ApiResponse<ExtractSubdomainData>>(
@@ -199,5 +214,31 @@ export class OSINTService {
       '/service/mc-history',
       this.addSearchId({ username }, options)
     );
+  }
+
+  /**
+   * Enrich one user ID or username with selected modules. Each enabled module
+   * consumes a quota unit. Inspect per-module status even when HTTP succeeds.
+   */
+  async enrich(request: EnrichmentRequest): Promise<EnrichmentResponse> {
+    return this.client.get<EnrichmentResponse>('/service/enrichment/', this.normalizeEnrichment(request));
+  }
+
+  /** Run the same enrichment request using a JSON body. */
+  async enrichPost(request: EnrichmentRequest): Promise<EnrichmentResponse> {
+    return this.client.post<EnrichmentResponse>('/service/enrichment/', this.normalizeEnrichment(request));
+  }
+
+  async enrichIdentity(request: EnrichmentRequest): Promise<EnrichmentResponse> { return this.enrich(request); }
+  async enrichIdentityPost(request: EnrichmentRequest): Promise<EnrichmentResponse> { return this.enrichPost(request); }
+
+  private normalizeEnrichment(request: EnrichmentRequest): Record<string, unknown> {
+    const { searchId, includeFailures, onlyFound, ...body } = request;
+    return Object.fromEntries(Object.entries({
+      ...body,
+      search_id: body.search_id ?? searchId,
+      include_failures: body.include_failures ?? includeFailures,
+      only_found: body.only_found !== undefined ? body.only_found : onlyFound,
+    }).filter(([, value]) => value !== undefined));
   }
 }

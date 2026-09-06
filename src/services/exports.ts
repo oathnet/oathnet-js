@@ -2,12 +2,14 @@
  * Exports V2 Service
  */
 
-import { OathNetClient } from '../client';
+import { DownloadResponse, OathNetClient, OathNetRequestOptions } from '../client';
+import { waitForJob, wrapJobResponse } from '../jobs';
 import {
   ApiResponse,
   ExportJobData,
   V2ExportJobListOptions,
   V2ExportJobListResponse,
+  OathNetError,
 } from '../types';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -22,6 +24,11 @@ export interface ExportCreateOptions {
   query_config?: Record<string, any>;
 }
 
+/** Complete POST /service/v2/exports body. Supply type or service and a search definition. */
+export interface ExportCreateRequest extends ExportCreateOptions {
+  type?: 'docs' | 'victims' | 'breach';
+}
+
 export class ExportsService {
   constructor(private client: OathNetClient) {}
 
@@ -29,35 +36,32 @@ export class ExportsService {
    * Create an export job
    */
   async create(
-    exportType: 'docs' | 'victims' | 'breach',
+    exportType: 'docs' | 'victims' | 'breach' | ExportCreateRequest,
     options: ExportCreateOptions = {}
   ): Promise<ApiResponse<ExportJobData>> {
+    const request = typeof exportType === 'string' ? { ...options, type: exportType } : exportType;
     const body: Record<string, any> = {
-      type: exportType,
-      format: options.format || 'jsonl',
+      ...(request.type !== undefined ? { type: request.type } : {}),
+      format: request.format ?? 'jsonl',
     };
 
-    if (options.limit) body.limit = options.limit;
-    if (options.fields) body.fields = options.fields;
-    if (options.search) body.search = options.search;
-    if (options.service) body.service = options.service;
-    if (options.queryConfig || options.query_config) {
-      body.query_config = options.queryConfig ?? options.query_config;
+    if (request.limit !== undefined) body.limit = request.limit;
+    if (request.fields !== undefined) body.fields = request.fields;
+    if (request.search !== undefined) body.search = request.search;
+    if (request.service !== undefined) body.service = request.service;
+    if (request.queryConfig !== undefined || request.query_config !== undefined) {
+      body.query_config = request.queryConfig ?? request.query_config;
     }
 
     const data = await this.client.post<any>('/service/v2/exports', body);
-    // Handle wrapped or unwrapped response
-    if ('success' in data) {
-      return data as ApiResponse<ExportJobData>;
-    }
-    return { success: true, data: data as ExportJobData };
+    return wrapJobResponse<ExportJobData>(data);
   }
 
   /**
    * OperationId-compatible alias for POST /service/v2/exports.
    */
   async createExportV2(
-    exportType: 'docs' | 'victims' | 'breach',
+    exportType: 'docs' | 'victims' | 'breach' | ExportCreateRequest,
     options: ExportCreateOptions = {}
   ): Promise<ApiResponse<ExportJobData>> {
     return this.create(exportType, options);
@@ -66,14 +70,16 @@ export class ExportsService {
   /**
    * Get export job status
    */
-  async getStatus(jobId: string): Promise<ApiResponse<ExportJobData>> {
-    const data = await this.client.get<any>(
-      `/service/v2/exports/${this.encode(jobId)}`
-    );
-    if ('success' in data) {
-      return data as ApiResponse<ExportJobData>;
+  async getStatus(jobId: string, options?: OathNetRequestOptions): Promise<ApiResponse<ExportJobData>> {
+    const requestPath = `/service/v2/exports/${this.encode(jobId)}`;
+    if (options) {
+      const data = await this.client.get<unknown>(requestPath, undefined, options);
+      return wrapJobResponse<ExportJobData>(data, true);
     }
-    return { success: true, data: data as ExportJobData };
+    const data = await this.client.get<any>(
+      requestPath
+    );
+    return wrapJobResponse<ExportJobData>(data, true);
   }
 
   /**
@@ -141,6 +147,11 @@ export class ExportsService {
     return data;
   }
 
+  /** Download bytes with content headers, including the server's filename. */
+  async downloadResponse(jobId: string): Promise<DownloadResponse> {
+    return this.client.getRawResponse(`/service/v2/exports/${this.encode(jobId)}/download`);
+  }
+
   /**
    * OperationId-compatible alias for GET /service/v2/exports/{job_id}/download.
    */
@@ -159,26 +170,7 @@ export class ExportsService {
     pollInterval: number = 2000,
     timeout: number = 600000
   ): Promise<ApiResponse<ExportJobData>> {
-    const startTime = Date.now();
-
-    while (true) {
-      const response = await this.getStatus(jobId);
-      const status = response.data?.status;
-
-      if (status === 'completed' || status === 'canceled') {
-        return response;
-      }
-
-      const elapsed = Date.now() - startTime;
-      if (elapsed >= timeout) {
-        throw new Error(
-          `Export job ${jobId} did not complete within ${timeout}ms`
-        );
-      }
-
-      const suggestedPoll = response.data?.next_poll_after_ms || pollInterval;
-      await this.sleep(suggestedPoll);
-    }
+    return waitForJob((remaining, signal) => this.getStatus(jobId, { timeout: remaining, signal }), pollInterval, timeout);
   }
 
   /**
@@ -194,12 +186,11 @@ export class ExportsService {
     if (!job.data?.job_id) {
       throw new Error('Failed to create export job');
     }
-    await this.waitForCompletion(job.data.job_id, 2000, timeout);
+    const result = await this.waitForCompletion(job.data.job_id, 2000, timeout);
+    if (result.data?.status !== 'completed') {
+      throw new OathNetError(`Export job ended with status ${result.data?.status}`, undefined, result);
+    }
     return this.download(job.data.job_id, outputPath) as Promise<string>;
-  }
-
-  private sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   private encode(value: string): string {

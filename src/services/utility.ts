@@ -8,10 +8,10 @@ export class UtilityService {
   constructor(private client: OathNetClient) {}
 
   /**
-   * Autocomplete database names
-   * Returns plain array of matching database names
+   * Suggest database names from the legacy catalog cache.
+   * Returns a string array. An omitted or empty query returns an empty array.
    */
-  async dbnameAutocomplete(query: string): Promise<string[]> {
+  async dbnameAutocomplete(query?: string): Promise<string[]> {
     return this.client.get<string[]>('/service/dbname-autocomplete', {
       q: query,
     });

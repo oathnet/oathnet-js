@@ -3,7 +3,7 @@
  */
 
 import { OathNetClient, ValidationError } from '../src';
-import { getApiKey, createTestClient } from './helpers';
+import { getApiKey, createTestClient, liveIt } from './helpers';
 
 describe('OathNetClient', () => {
   describe('initialization', () => {
@@ -66,22 +66,25 @@ describe('OathNetClient', () => {
   describe('integration', () => {
     const apiKey = getApiKey();
 
-    it('should make successful API call with valid key', async () => {
+    liveIt('should make successful API call with valid key', async () => {
       if (!apiKey) {
-        console.log('Skipping: OATHNET_API_KEY not set');
-        return;
+        throw new Error('Required live fixture unavailable: OATHNET_API_KEY not set');
       }
 
-      const client = new OathNetClient(apiKey);
+      const client = createTestClient()!;
       const result = await client.search.breach('winterfox');
       expect(result.success).toBe(true);
       expect(result.data).toBeDefined();
     });
 
     it('should handle invalid API key', async () => {
-      const client = new OathNetClient('invalid-api-key');
-
-      await expect(client.search.breach('test')).rejects.toThrow();
+      const client = new OathNetClient('test-only-placeholder') as any;
+      const error = client.handleError({
+        isAxiosError: true,
+        response: { status: 401, data: { message: 'Invalid API key' } },
+      });
+      expect(error.statusCode).toBe(401);
+      expect(error.name).toBe('AuthenticationError');
     });
   });
 

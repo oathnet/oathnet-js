@@ -1,14 +1,17 @@
 {
   "name": "oathnet",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "description": "Official Node.js SDK and CLI for OathNet API",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
   "bin": {
     "oathnet": "./dist/bin/cli.js"
   },
+  "files": ["dist", "src", "examples", "README.md"],
   "scripts": {
     "build": "tsc",
+    "check:examples": "tsc --noEmit --rootDir . --target ES2020 --module commonjs --strict --esModuleInterop --skipLibCheck examples/*.ts",
+    "prepack": "npm run build && npm run check:examples",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
@@ -21,7 +24,9 @@
     "example:osint": "ts-node examples/osint-lookups.ts",
     "example:exports": "ts-node examples/exports.ts",
     "example:errors": "ts-node examples/error-handling.ts",
-    "example:pagination": "ts-node examples/pagination.ts"
+    "example:pagination": "ts-node examples/pagination.ts",
+    "example:bulk-search": "ts-node examples/bulk-search.ts",
+    "example:monitors": "ts-node examples/monitors.ts"
   },
   "keywords": ["oathnet", "osint", "breach", "stealer", "security"],
   "author": "OathNet <info@oathnet.org>",

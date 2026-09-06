@@ -7,32 +7,29 @@
  * ```typescript
  * import { OathNetClient } from 'oathnet';
  *
- * const client = new OathNetClient('your-api-key');
+ * const key = process.env.OATHNET_API_KEY;
+ * if (!key) throw new Error('Set OATHNET_API_KEY');
+ * const client = new OathNetClient(key);
  *
- * // Search breach database
- * const breachResults = await client.search.breach('winterfox');
- *
- * // Get IP info
- * const ipInfo = await client.osint.ipInfo('174.235.65.156');
- *
- * // Discord lookup
- * const discordUser = await client.osint.discordUserinfo('300760994454437890');
+ * const breachResults = await client.breach.search({
+ *   q: 'user@example.com', fields: ['email', 'dbname'], page_size: 10,
+ * });
  * ```
  */
 
-export { OathNetClient, OathNetClientOptions } from './client';
+export { OathNetClient, OathNetClientOptions, OathNetRequestOptions, DownloadResponse } from './client';
 
 // Export all types
 export * from './types';
 
 // Export services for advanced use cases
-export { SearchService } from './services/search';
-export { OSINTService } from './services/osint';
-export { StealerV2Service } from './services/stealer';
-export { VictimsService } from './services/victims';
-export { FileSearchService } from './services/fileSearch';
-export { ExportsService } from './services/exports';
+export { SearchService, SearchSessionInitOptions, BreachSearchOptions } from './services/search';
+export { OSINTService, OSINTRequestOptions, RobloxUserinfoOptions, SubdomainRequestOptions } from './services/osint';
+export { StealerV2Service, StealerSubdomainOptions, StealerSearchOptions } from './services/stealer';
+export { VictimsService, VictimSearchIdOptions, VictimsSearchOptions } from './services/victims';
+export { FileSearchService, FileSearchCreateOptions } from './services/fileSearch';
+export { ExportsService, ExportCreateOptions, ExportCreateRequest } from './services/exports';
 export { BulkSearchService } from './services/bulkSearch';
 export { UtilityService } from './services/utility';
-export { ScannersService } from './services/scanners';
+export { ScannersService, ScannerListParams, ScannerRunsParams } from './services/scanners';
 export { BreachV2Service } from './services/breach';

@@ -1,8 +1,10 @@
+import { normalizeSearchResponse } from '../responses';
 /**
  * File Search V2 Service
  */
 
-import { OathNetClient } from '../client';
+import { OathNetClient, OathNetRequestOptions } from '../client';
+import { waitForJob, wrapJobResponse } from '../jobs';
 import {
   ApiResponse,
   FileSearchJobData,
@@ -14,12 +16,19 @@ const FILE_METADATA_SEARCH_PATH = '/service/v2/files/search';
 
 export interface FileSearchCreateOptions {
   searchMode?: 'literal' | 'regex' | 'wildcard';
+  search_mode?: 'literal' | 'regex' | 'wildcard';
   logIds?: string[];
+  log_ids?: string[];
   includeMatches?: boolean;
+  include_matches?: boolean;
   caseSensitive?: boolean;
+  case_sensitive?: boolean;
   contextLines?: number;
+  context_lines?: number;
   filePattern?: string;
+  file_pattern?: string;
   maxMatches?: number;
+  max_matches?: number;
 }
 
 export class FileSearchService {
@@ -32,10 +41,10 @@ export class FileSearchService {
     request: V2FileMetadataSearchRequest = {}
   ): Promise<V2FileMetadataSearchResponse> {
     const params = this.normalizeMetadataRequest(request);
-    return this.client.get<V2FileMetadataSearchResponse>(
+    return normalizeSearchResponse(await this.client.get<V2FileMetadataSearchResponse>(
       FILE_METADATA_SEARCH_PATH,
       params
-    );
+    ));
   }
 
   /**
@@ -54,10 +63,10 @@ export class FileSearchService {
     request: V2FileMetadataSearchRequest = {}
   ): Promise<V2FileMetadataSearchResponse> {
     const data = this.normalizeMetadataRequest(request);
-    return this.client.post<V2FileMetadataSearchResponse>(
+    return normalizeSearchResponse(await this.client.post<V2FileMetadataSearchResponse>(
       FILE_METADATA_SEARCH_PATH,
       data
-    );
+    ));
   }
 
   /**
@@ -78,34 +87,38 @@ export class FileSearchService {
   ): Promise<ApiResponse<FileSearchJobData>> {
     const body: Record<string, any> = {
       expression,
-      search_mode: options.searchMode || 'literal',
-      include_matches: options.includeMatches ?? true,
-      case_sensitive: options.caseSensitive ?? false,
-      context_lines: options.contextLines ?? 2,
-      max_matches: options.maxMatches ?? 100,
+      search_mode: options.searchMode ?? options.search_mode ?? 'literal',
+      include_matches: options.includeMatches ?? options.include_matches ?? true,
+      case_sensitive: options.caseSensitive ?? options.case_sensitive ?? false,
+      context_lines: options.contextLines ?? options.context_lines ?? 2,
+      max_matches: options.maxMatches ?? options.max_matches ?? 100,
     };
 
-    if (options.logIds) body.log_ids = options.logIds;
-    if (options.filePattern) body.file_pattern = options.filePattern;
+    if (options.logIds !== undefined || options.log_ids !== undefined) body.log_ids = options.logIds ?? options.log_ids;
+    if (options.filePattern !== undefined || options.file_pattern !== undefined) body.file_pattern = options.filePattern ?? options.file_pattern;
 
     const data = await this.client.post<any>('/service/v2/file-search', body);
-    // Handle wrapped or unwrapped response
-    if ('success' in data) {
-      return data as ApiResponse<FileSearchJobData>;
-    }
-    return { success: true, data: data as FileSearchJobData };
+    return wrapJobResponse<FileSearchJobData>(data);
   }
 
   /**
    * Get file search job status
    */
-  async getStatus(jobId: string): Promise<ApiResponse<FileSearchJobData>> {
-    const data = await this.client.get<any>(`/service/v2/file-search/${jobId}`);
-    if ('success' in data) {
-      return data as ApiResponse<FileSearchJobData>;
-    }
-    return { success: true, data: data as FileSearchJobData };
+  async getStatus(jobId: string, options?: OathNetRequestOptions): Promise<ApiResponse<FileSearchJobData>> {
+    const requestPath = `/service/v2/file-search/${encodeURIComponent(jobId)}`;
+    const data = options
+      ? await this.client.get<unknown>(requestPath, undefined, options)
+      : await this.client.get<unknown>(requestPath);
+    return wrapJobResponse<FileSearchJobData>(data, true);
   }
+
+  /** Create a content-search job scoped to the supplied victim log IDs. */
+  async createFileSearchV2(expression: string, options: FileSearchCreateOptions = {}): Promise<ApiResponse<FileSearchJobData>> {
+    return this.create(expression, options);
+  }
+
+  /** Read the current content-search snapshot without polling. */
+  async getFileSearchV2(jobId: string): Promise<ApiResponse<FileSearchJobData>> { return this.getStatus(jobId); }
 
   /**
    * Wait for file search job to complete
@@ -115,27 +128,7 @@ export class FileSearchService {
     pollInterval: number = 2000,
     timeout: number = 300000
   ): Promise<ApiResponse<FileSearchJobData>> {
-    const startTime = Date.now();
-
-    while (true) {
-      const response = await this.getStatus(jobId);
-      const status = response.data?.status;
-
-      if (status === 'completed' || status === 'canceled') {
-        return response;
-      }
-
-      const elapsed = Date.now() - startTime;
-      if (elapsed >= timeout) {
-        throw new Error(
-          `File search job ${jobId} did not complete within ${timeout}ms`
-        );
-      }
-
-      // Use server-suggested poll interval if available
-      const suggestedPoll = response.data?.next_poll_after_ms || pollInterval;
-      await this.sleep(suggestedPoll);
-    }
+    return waitForJob((remaining, signal) => this.getStatus(jobId, { timeout: remaining, signal }), pollInterval, timeout);
   }
 
   /**
@@ -151,10 +144,6 @@ export class FileSearchService {
       throw new Error('Failed to create file search job');
     }
     return this.waitForCompletion(job.data.job_id, 2000, timeout);
-  }
-
-  private sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   private normalizeMetadataRequest(

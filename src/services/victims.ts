@@ -1,8 +1,10 @@
+import { normalizeSearchResponse } from '../responses';
 /**
  * Victims V2 Service
  */
 
-import { OathNetClient } from '../client';
+import { DownloadResponse, OathNetClient } from '../client';
+import { normalizeSearchBody, serializeQuery } from '../query';
 import {
   ApiResponse,
   V2SearchPostBody,
@@ -12,11 +14,14 @@ import {
   V2VictimPropertiesOptions,
   V2VictimPropertiesSearchRequest,
   V2VictimPropertiesSearchResponse,
+  V2VictimPropertiesSearchData,
   V2VictimSummaryResponse,
   V2VictimsData,
   V2VictimsSearchOptions,
+  V2VictimsSearchRequest,
   V2VictimsSearchPostOptions,
   VictimManifestData,
+  OathNetError,
 } from '../types';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -26,47 +31,65 @@ const VICTIM_PROPERTIES_SEARCH_PATH =
   '/service/v2/victims/properties/search';
 
 const VICTIMS_ARRAY_PARAMS: Array<[keyof V2VictimsSearchOptions, string]> = [
-  ['emails', 'email[]'],
-  ['email[]', 'email[]'],
-  ['emailDomains', 'email_domain[]'],
-  ['email_domain[]', 'email_domain[]'],
-  ['ips', 'ip[]'],
-  ['ip[]', 'ip[]'],
-  ['hwids', 'hwid[]'],
-  ['hwid[]', 'hwid[]'],
-  ['discordIds', 'discord_id[]'],
-  ['discord_id[]', 'discord_id[]'],
-  ['usernames', 'username[]'],
-  ['username[]', 'username[]'],
-  ['countries', 'country[]'],
-  ['country[]', 'country[]'],
-  ['cities', 'city[]'],
-  ['city[]', 'city[]'],
-  ['operatingSystems', 'os[]'],
-  ['oses', 'os[]'],
-  ['os[]', 'os[]'],
-  ['services', 'service[]'],
-  ['service[]', 'service[]'],
-  ['steamIds', 'steam_id[]'],
-  ['steam_id[]', 'steam_id[]'],
-  ['steamNames', 'steam_name[]'],
-  ['steam_name[]', 'steam_name[]'],
-  ['phones', 'phone[]'],
-  ['phone[]', 'phone[]'],
-  ['domains', 'domain[]'],
-  ['domain[]', 'domain[]'],
-  ['subdomains', 'subdomain[]'],
-  ['subdomain[]', 'subdomain[]'],
-  ['identityStates', 'identity_state[]'],
-  ['identity_state[]', 'identity_state[]'],
-  ['victimIps', 'victim_ip[]'],
-  ['victim_ip[]', 'victim_ip[]'],
-  ['antivirus', 'antivirus[]'],
-  ['antivirus[]', 'antivirus[]'],
-  ['infectionPaths', 'infection_path[]'],
-  ['infection_path[]', 'infection_path[]'],
-  ['fields', 'fields[]'],
-  ['fields[]', 'fields[]'],
+  ['emails', 'email'],
+  ['email[]', 'email'],
+  ['emailDomains', 'email_domain'],
+  ['email_domain[]', 'email_domain'],
+  ['ips', 'ip'],
+  ['ip[]', 'ip'],
+  ['hwids', 'hwid'],
+  ['hwid[]', 'hwid'],
+  ['discordIds', 'discord_id'],
+  ['discord_id[]', 'discord_id'],
+  ['usernames', 'username'],
+  ['username[]', 'username'],
+  ['countries', 'country'],
+  ['country[]', 'country'],
+  ['cities', 'city'],
+  ['city[]', 'city'],
+  ['operatingSystems', 'os'],
+  ['oses', 'os'],
+  ['os[]', 'os'],
+  ['services', 'service'],
+  ['service[]', 'service'],
+  ['steamIds', 'steam_id'],
+  ['steam_id[]', 'steam_id'],
+  ['steamNames', 'steam_name'],
+  ['steam_name[]', 'steam_name'],
+  ['phones', 'phone'],
+  ['phone[]', 'phone'],
+  ['domains', 'domain'],
+  ['domain[]', 'domain'],
+  ['subdomains', 'subdomain'],
+  ['subdomain[]', 'subdomain'],
+  ['identityStates', 'identity_state'],
+  ['identity_state[]', 'identity_state'],
+  ['victimIps', 'victim_ip'],
+  ['victim_ip[]', 'victim_ip'],
+  ['antivirus', 'antivirus'],
+  ['antivirus[]', 'antivirus'],
+  ['infectionPaths', 'infection_path'],
+  ['infection_path[]', 'infection_path'],
+  ['fields', 'fields'],
+  ['fields[]', 'fields'],
+  ['email', 'email'],
+  ['email_domain', 'email_domain'],
+  ['ip', 'ip'],
+  ['hwid', 'hwid'],
+  ['discord_id', 'discord_id'],
+  ['username', 'username'],
+  ['country', 'country'],
+  ['city', 'city'],
+  ['os', 'os'],
+  ['service', 'service'],
+  ['steam_id', 'steam_id'],
+  ['steam_name', 'steam_name'],
+  ['phone', 'phone'],
+  ['domain', 'domain'],
+  ['subdomain', 'subdomain'],
+  ['identity_state', 'identity_state'],
+  ['victim_ip', 'victim_ip'],
+  ['infection_path', 'infection_path'],
 ];
 
 const KNOWN_VICTIMS_SEARCH_OPTION_KEYS = new Set<string>([
@@ -155,7 +178,7 @@ export class VictimsService {
    * Search victim profiles with a JSON filter body.
    */
   async searchPost(
-    body: V2SearchPostBody = {},
+    body: V2VictimsSearchRequest = {},
     options: V2VictimsSearchPostOptions = {}
   ): Promise<ApiResponse<V2VictimsData>> {
     const params = this.buildSearchPostParams(options);
@@ -171,7 +194,7 @@ export class VictimsService {
    * OperationId-compatible alias for POST /service/v2/victims/search.
    */
   async searchVictimsV2Post(
-    body: V2SearchPostBody = {},
+    body: V2VictimsSearchRequest = {},
     options: V2VictimsSearchPostOptions = {}
   ): Promise<ApiResponse<V2VictimsData>> {
     return this.searchPost(body, options);
@@ -184,10 +207,10 @@ export class VictimsService {
     request: V2VictimPropertiesSearchRequest = {}
   ): Promise<V2VictimPropertiesSearchResponse> {
     const params = this.normalizeVictimPropertiesRequest(request);
-    return this.client.get<V2VictimPropertiesSearchResponse>(
+    return normalizeSearchResponse(await this.client.get<V2VictimPropertiesSearchResponse>(
       VICTIM_PROPERTIES_SEARCH_PATH,
       params
-    );
+    ));
   }
 
   /**
@@ -206,10 +229,10 @@ export class VictimsService {
     request: V2VictimPropertiesSearchRequest = {}
   ): Promise<V2VictimPropertiesSearchResponse> {
     const data = this.normalizeVictimPropertiesRequest(request);
-    return this.client.post<V2VictimPropertiesSearchResponse>(
+    return normalizeSearchResponse(await this.client.post<V2VictimPropertiesSearchResponse>(
       VICTIM_PROPERTIES_SEARCH_PATH,
       data
-    );
+    ));
   }
 
   /**
@@ -227,13 +250,13 @@ export class VictimsService {
   async getProperties(
     logId: string,
     options: V2VictimPropertiesOptions = {}
-  ): Promise<V2VictimPropertiesSearchResponse> {
+  ): Promise<V2VictimPropertiesSearchData> {
     const params = this.normalizeVictimPropertiesRequest(options);
     delete params.log_id;
-    return this.client.get<V2VictimPropertiesSearchResponse>(
+    return normalizeSearchResponse(await this.client.get<V2VictimPropertiesSearchData>(
       `/service/v2/victims/${this.encode(logId)}/properties`,
       params
-    );
+    ));
   }
 
   /**
@@ -242,7 +265,7 @@ export class VictimsService {
   async getVictimPropertiesV2(
     logId: string,
     options: V2VictimPropertiesOptions = {}
-  ): Promise<V2VictimPropertiesSearchResponse> {
+  ): Promise<V2VictimPropertiesSearchData> {
     return this.getProperties(logId, options);
   }
 
@@ -279,10 +302,10 @@ export class VictimsService {
     options: V2VictimCookiesOptions = {}
   ): Promise<V2VictimCookieInventoryResponse> {
     const params = this.buildVictimCookiesParams(options);
-    return this.client.get<V2VictimCookieInventoryResponse>(
+    return normalizeSearchResponse(await this.client.get<V2VictimCookieInventoryResponse>(
       `/service/v2/victims/${this.encode(logId)}/cookies`,
       params
-    );
+    ));
   }
 
   /**
@@ -364,6 +387,26 @@ export class VictimsService {
     );
   }
 
+  /** Read file bytes and headers so a JSON access preview can be identified. */
+  async getFileResponse(
+    logId: string,
+    fileId: string,
+    options: VictimSearchIdOptions = {}
+  ): Promise<DownloadResponse> {
+    return this.client.getRawResponse(this.buildPathWithQuery(
+      `/service/v2/victims/${this.encode(logId)}/files/${this.encode(fileId)}`,
+      this.buildSearchIdParams(options)
+    ));
+  }
+
+  /** Download an archive while retaining its content type and filename. */
+  async downloadArchiveResponse(logId: string, options: VictimSearchIdOptions = {}): Promise<DownloadResponse> {
+    return this.client.getRawResponse(this.buildPathWithQuery(
+      `/service/v2/victims/${this.encode(logId)}/archive`,
+      this.buildSearchIdParams(options)
+    ));
+  }
+
   /**
    * OperationId-compatible alias for GET /service/v2/victims/{log_id}/files/{file_id}.
    */
@@ -426,7 +469,7 @@ export class VictimsService {
     if (typeof queryOrOptions === 'string') {
       return { ...options, q: queryOrOptions };
     }
-    return queryOrOptions ?? {};
+    return queryOrOptions ?? options;
   }
 
   private buildSearchParams(options: VictimsSearchOptions): Record<string, any> {
@@ -476,7 +519,7 @@ export class VictimsService {
         !KNOWN_VICTIMS_SEARCH_OPTION_KEYS.has(key) &&
         key.endsWith('[]')
       ) {
-        this.addArrayParam(params, key, value);
+        this.addArrayParam(params, key.replace(/\[\]$/, ''), value);
       }
     }
 
@@ -519,19 +562,7 @@ export class VictimsService {
   }
 
   private normalizeSearchPostBody(body: V2SearchPostBody): V2SearchPostBody {
-    const normalized: V2SearchPostBody = {};
-
-    for (const [key, value] of Object.entries(body)) {
-      if (value !== undefined && key !== 'filterId') {
-        normalized[key] = value;
-      }
-    }
-
-    if (body.filterId !== undefined && normalized.filter_id === undefined) {
-      normalized.filter_id = body.filterId;
-    }
-
-    return normalized;
+    return normalizeSearchBody(body, VICTIMS_ARRAY_PARAMS as Array<[string, string]>);
   }
 
   private normalizeVictimPropertiesRequest(
@@ -649,8 +680,15 @@ export class VictimsService {
   }
 
   private wrapVictimsResponse(data: any): ApiResponse<V2VictimsData> {
+    data = normalizeSearchResponse(data);
     if (data && typeof data === 'object' && 'success' in data) {
+      if (typeof data.success !== 'boolean' || (data.success && !Array.isArray(data.data?.items))) {
+        throw new OathNetError('Expected a victim result list in the API response');
+      }
       return data as ApiResponse<V2VictimsData>;
+    }
+    if (!data || !Array.isArray(data.items)) {
+      throw new OathNetError('Expected a victim result list in the API response');
     }
     return { success: true, data: data as V2VictimsData };
   }
@@ -691,20 +729,7 @@ export class VictimsService {
   }
 
   private buildPathWithQuery(path: string, params: Record<string, any>): string {
-    const searchParams = new URLSearchParams();
-
-    for (const [key, value] of Object.entries(params)) {
-      if (value === undefined) {
-        continue;
-      }
-      if (Array.isArray(value)) {
-        value.forEach((item) => searchParams.append(key, String(item)));
-      } else {
-        searchParams.set(key, String(value));
-      }
-    }
-
-    const query = searchParams.toString();
+    const query = serializeQuery(params);
     return query ? `${path}?${query}` : path;
   }
 

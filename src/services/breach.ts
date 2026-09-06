@@ -1,8 +1,10 @@
+import { normalizeSearchResponse } from '../responses';
 /**
  * Breach V2 Service
  */
 
 import { OathNetClient } from '../client';
+import { normalizeSearchBody, serializeQuery } from '../query';
 import {
   ApiResponse,
   StructuredFilterNode,
@@ -30,60 +32,86 @@ const BREACH_AUTOCOMPLETE_FIELDS_PATH =
   '/service/v2/breach/autocomplete/fields';
 
 const SEARCH_ARRAY_PARAMS: Array<[keyof V2BreachSearchOptions, string]> = [
-  ['emails', 'email[]'],
-  ['email[]', 'email[]'],
-  ['emailDomains', 'email_domain[]'],
-  ['email_domain[]', 'email_domain[]'],
-  ['domains', 'domain[]'],
-  ['domain[]', 'domain[]'],
-  ['usernames', 'username[]'],
-  ['username[]', 'username[]'],
-  ['passwords', 'password[]'],
-  ['password[]', 'password[]'],
-  ['passwordHashes', 'password_hash[]'],
-  ['password_hash[]', 'password_hash[]'],
-  ['ips', 'ip[]'],
-  ['ip[]', 'ip[]'],
-  ['phones', 'phone[]'],
-  ['phone[]', 'phone[]'],
-  ['firstNames', 'first_name[]'],
-  ['first_name[]', 'first_name[]'],
-  ['lastNames', 'last_name[]'],
-  ['last_name[]', 'last_name[]'],
-  ['fullNames', 'full_name[]'],
-  ['full_name[]', 'full_name[]'],
-  ['cities', 'city[]'],
-  ['city[]', 'city[]'],
-  ['countries', 'country[]'],
-  ['country[]', 'country[]'],
-  ['states', 'state[]'],
-  ['state[]', 'state[]'],
-  ['postalCodes', 'postal_code[]'],
-  ['postal_code[]', 'postal_code[]'],
-  ['dbnames', 'dbname[]'],
-  ['dbname[]', 'dbname[]'],
-  ['discordIds', 'discord_id[]'],
-  ['discord_id[]', 'discord_id[]'],
-  ['ibans', 'iban[]'],
-  ['iban[]', 'iban[]'],
-  ['ssns', 'ssn[]'],
-  ['ssn[]', 'ssn[]'],
-  ['names', 'name[]'],
-  ['name[]', 'name[]'],
-  ['genders', 'gender[]'],
-  ['gender[]', 'gender[]'],
-  ['addresses', 'address[]'],
-  ['address[]', 'address[]'],
-  ['discords', 'discord[]'],
-  ['discord[]', 'discord[]'],
-  ['socials', 'social[]'],
-  ['social[]', 'social[]'],
-  ['financials', 'financial[]'],
-  ['financial[]', 'financial[]'],
-  ['gamings', 'gaming[]'],
-  ['gaming[]', 'gaming[]'],
-  ['fields', 'fields[]'],
-  ['fields[]', 'fields[]'],
+  ['emails', 'email'],
+  ['email[]', 'email'],
+  ['emailDomains', 'email_domain'],
+  ['email_domain[]', 'email_domain'],
+  ['domains', 'domain'],
+  ['domain[]', 'domain'],
+  ['usernames', 'username'],
+  ['username[]', 'username'],
+  ['passwords', 'password'],
+  ['password[]', 'password'],
+  ['passwordHashes', 'password_hash'],
+  ['password_hash[]', 'password_hash'],
+  ['ips', 'ip'],
+  ['ip[]', 'ip'],
+  ['phones', 'phone'],
+  ['phone[]', 'phone'],
+  ['firstNames', 'first_name'],
+  ['first_name[]', 'first_name'],
+  ['lastNames', 'last_name'],
+  ['last_name[]', 'last_name'],
+  ['fullNames', 'full_name'],
+  ['full_name[]', 'full_name'],
+  ['cities', 'city'],
+  ['city[]', 'city'],
+  ['countries', 'country'],
+  ['country[]', 'country'],
+  ['states', 'state'],
+  ['state[]', 'state'],
+  ['postalCodes', 'postal_code'],
+  ['postal_code[]', 'postal_code'],
+  ['dbnames', 'dbname'],
+  ['dbname[]', 'dbname'],
+  ['discordIds', 'discord_id'],
+  ['discord_id[]', 'discord_id'],
+  ['ibans', 'iban'],
+  ['iban[]', 'iban'],
+  ['ssns', 'ssn'],
+  ['ssn[]', 'ssn'],
+  ['names', 'name'],
+  ['name[]', 'name'],
+  ['genders', 'gender'],
+  ['gender[]', 'gender'],
+  ['addresses', 'address'],
+  ['address[]', 'address'],
+  ['discords', 'discord'],
+  ['discord[]', 'discord'],
+  ['socials', 'social'],
+  ['social[]', 'social'],
+  ['financials', 'financial'],
+  ['financial[]', 'financial'],
+  ['gamings', 'gaming'],
+  ['gaming[]', 'gaming'],
+  ['fields', 'fields'],
+  ['fields[]', 'fields'],
+  ['email', 'email'],
+  ['email_domain', 'email_domain'],
+  ['domain', 'domain'],
+  ['username', 'username'],
+  ['password', 'password'],
+  ['password_hash', 'password_hash'],
+  ['ip', 'ip'],
+  ['phone', 'phone'],
+  ['first_name', 'first_name'],
+  ['last_name', 'last_name'],
+  ['full_name', 'full_name'],
+  ['city', 'city'],
+  ['country', 'country'],
+  ['state', 'state'],
+  ['postal_code', 'postal_code'],
+  ['dbname', 'dbname'],
+  ['discord_id', 'discord_id'],
+  ['iban', 'iban'],
+  ['ssn', 'ssn'],
+  ['name', 'name'],
+  ['gender', 'gender'],
+  ['address', 'address'],
+  ['discord', 'discord'],
+  ['social', 'social'],
+  ['financial', 'financial'],
+  ['gaming', 'gaming'],
 ];
 
 const KNOWN_SEARCH_OPTION_KEYS = new Set<string>([
@@ -175,10 +203,10 @@ export class BreachV2Service {
 
     const params = this.buildSearchParams(searchOptions);
 
-    return this.client.get<ApiResponse<V2BreachData>>(
+    return normalizeSearchResponse(await this.client.get<ApiResponse<V2BreachData>>(
       BREACH_SEARCH_PATH,
       params
-    );
+    ));
   }
 
   /**
@@ -196,7 +224,7 @@ export class BreachV2Service {
     options: V2BreachSearchOptions = {}
   ): Promise<ApiResponse<V2BreachData>> {
     const searchOptions = this.normalizeSearchOptions(queryOrOptions, options);
-    return this.search(searchOptions);
+    return normalizeSearchResponse(await this.client.get<ApiResponse<V2BreachData>>(BREACH_SEARCH_PATH, this.buildSearchParams(searchOptions)));
   }
 
   /**
@@ -210,7 +238,7 @@ export class BreachV2Service {
     const path = this.buildPathWithQuery(BREACH_SEARCH_PATH, params);
     const data = this.normalizePostBody(body);
 
-    return this.client.post<ApiResponse<V2BreachData>>(path, data);
+    return normalizeSearchResponse(await this.client.post<ApiResponse<V2BreachData>>(path, data));
   }
 
   /**
@@ -234,13 +262,10 @@ export class BreachV2Service {
     if (options.q !== undefined) params.q = options.q;
     if (options.limit !== undefined) params.limit = options.limit;
 
-    const includeInfo = options.includeInfo ?? options.include_info;
-    if (includeInfo !== undefined) params.include_info = includeInfo;
-
-    return this.client.get<V2AutocompleteValueResponse>(
+    return normalizeSearchResponse(await this.client.get<V2AutocompleteValueResponse>(
       BREACH_AUTOCOMPLETE_PATH,
       params
-    );
+    ));
   }
 
   /**
@@ -270,11 +295,12 @@ export class BreachV2Service {
     const params: Record<string, any> = {};
     if (options.q !== undefined) params.q = options.q;
     if (options.limit !== undefined) params.limit = options.limit;
+    this.assign(params, 'include_info', options.includeInfo ?? options.include_info);
 
-    return this.client.get<V2AutocompleteDBNamesResponse>(
+    return normalizeSearchResponse(await this.client.get<V2AutocompleteDBNamesResponse>(
       BREACH_AUTOCOMPLETE_DBNAMES_PATH,
       params
-    );
+    ));
   }
 
   /**
@@ -296,10 +322,10 @@ export class BreachV2Service {
     const params: Record<string, any> = { field };
     if (options.limit !== undefined) params.limit = options.limit;
 
-    return this.client.get<V2AutocompleteFieldsResponse>(
+    return normalizeSearchResponse(await this.client.get<V2AutocompleteFieldsResponse>(
       BREACH_AUTOCOMPLETE_FIELDS_PATH,
       params
-    );
+    ));
   }
 
   /**
@@ -319,7 +345,7 @@ export class BreachV2Service {
     if (typeof queryOrOptions === 'string') {
       return { ...options, q: queryOrOptions };
     }
-    return queryOrOptions ?? {};
+    return queryOrOptions ?? options;
   }
 
   private buildSearchParams(options: V2BreachSearchOptions): Record<string, any> {
@@ -350,7 +376,7 @@ export class BreachV2Service {
         !KNOWN_SEARCH_OPTION_KEYS.has(key) &&
         key.endsWith('[]')
       ) {
-        this.addArrayParam(params, key, value);
+        this.addArrayParam(params, key.replace(/\[\]$/, ''), value);
       }
     }
 
@@ -390,19 +416,7 @@ export class BreachV2Service {
   private normalizePostBody(
     body: V2BreachSearchPostBody
   ): V2BreachSearchPostBody {
-    const normalized: V2BreachSearchPostBody = {};
-
-    for (const [key, value] of Object.entries(body)) {
-      if (value !== undefined && key !== 'filterId') {
-        normalized[key] = value;
-      }
-    }
-
-    if (body.filterId !== undefined && normalized.filter_id === undefined) {
-      normalized.filter_id = body.filterId;
-    }
-
-    return normalized;
+    return normalizeSearchBody(body, SEARCH_ARRAY_PARAMS as Array<[string, string]>);
   }
 
   private serializeFilter(
@@ -441,20 +455,7 @@ export class BreachV2Service {
   }
 
   private buildPathWithQuery(path: string, params: Record<string, any>): string {
-    const searchParams = new URLSearchParams();
-
-    for (const [key, value] of Object.entries(params)) {
-      if (value === undefined) {
-        continue;
-      }
-      if (Array.isArray(value)) {
-        value.forEach((item) => searchParams.append(key, String(item)));
-      } else {
-        searchParams.set(key, String(value));
-      }
-    }
-
-    const query = searchParams.toString();
+    const query = serializeQuery(params);
     return query ? `${path}?${query}` : path;
   }
 

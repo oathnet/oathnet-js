@@ -2,7 +2,8 @@
  * Bulk Search V2 Service
  */
 
-import { OathNetClient } from '../client';
+import { DownloadResponse, OathNetClient } from '../client';
+import { wrapJobResponse } from '../jobs';
 import {
   ApiResponse,
   BulkSearchCreateRequest,
@@ -23,10 +24,7 @@ export class BulkSearchService {
     request: BulkSearchCreateRequest
   ): Promise<ApiResponse<BulkSearchJobData>> {
     const data = await this.client.post<any>('/service/v2/bulk-search', request);
-    if ('success' in data) {
-      return data as ApiResponse<BulkSearchJobData>;
-    }
-    return { success: true, data: data as BulkSearchJobData };
+    return wrapJobResponse<BulkSearchJobData>(data);
   }
 
   /**
@@ -118,6 +116,11 @@ export class BulkSearchService {
     }
 
     return data;
+  }
+
+  /** Download bytes with content headers, including the server's filename. */
+  async downloadResponse(jobId: string): Promise<DownloadResponse> {
+    return this.client.getRawResponse(`/service/v2/bulk-search/${this.encode(jobId)}/download`);
   }
 
   /**

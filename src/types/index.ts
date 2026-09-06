@@ -4,6 +4,13 @@
 
 // Base response metadata
 export interface ResponseMeta {
+  result_access?: {
+    availability?: 'authentication_required' | 'lookup_limit_reached' | 'plan_limit_reached' | 'more_available' | 'complete';
+    count_relation?: 'eq' | 'gte';
+    revealed_count?: number;
+    locked_preview_count?: number;
+    page_reveal_allowance?: number;
+  };
   user?: {
     plan?: string;
     plan_type?: string;
@@ -32,9 +39,10 @@ export interface ResponseMeta {
 // Base API Response
 export interface ApiResponse<T> {
   success: boolean;
-  message?: string;
+  message?: string | null;
   data?: T;
   errors?: Record<string, unknown>;
+  _meta?: ResponseMeta;
 }
 
 // ============================================
@@ -59,7 +67,7 @@ export type FilterOperator =
   | 'exists'
   | 'wildcard';
 
-export type StructuredFilterValue = string | boolean | string[];
+export type StructuredFilterValue = JsonScalar | JsonScalar[];
 
 export type StructuredFilterNode =
   | {
@@ -122,6 +130,8 @@ export interface Scanner {
   query_config: ScannerQueryConfig;
   notification_type: ScannerNotificationType;
   notification_type_display: string;
+  destination_uid?: string | null;
+  generated_webhook_secret?: string;
   webhook_url: string | null;
   webhook_security_mode?: ScannerWebhookSecurityMode;
   webhook_secret_last_rotated_at?: string | null;
@@ -145,12 +155,14 @@ export interface ScannerQuota {
 
 export interface ScannerCreateRequest {
   name: string;
-  scanner_type: ScannerType;
-  query_config: ScannerQueryConfig;
-  notification_type: ScannerNotificationType;
-  webhook_url?: string;
+  scanner_type?: ScannerType;
+  /** Supply a reusable search definition before running the monitor. */
+  query_config?: ScannerQueryConfig;
+  notification_type?: ScannerNotificationType;
+  destination_uid?: string;
+  webhook_url?: string | null;
   webhook_secret?: string;
-  webhook_security_mode?: ScannerWebhookSecurityMode;
+  webhook_security_mode?: Exclude<ScannerWebhookSecurityMode, 'api_key'>;
   notify_on_zero_results?: boolean;
 }
 
@@ -159,6 +171,7 @@ export interface ScannerUpdateRequest {
   scanner_type?: ScannerType;
   query_config?: ScannerQueryConfig;
   notification_type?: ScannerNotificationType;
+  destination_uid?: string;
   webhook_url?: string | null;
   webhook_secret?: string;
   webhook_security_mode?: ScannerWebhookSecurityMode;
@@ -170,9 +183,9 @@ export interface ScannerDraftTestRequest {
   scanner_type: ScannerType;
   query_config: ScannerQueryConfig;
   notification_type: ScannerNotificationType;
-  webhook_url?: string;
+  webhook_url?: string | null;
   webhook_secret?: string;
-  webhook_security_mode?: ScannerWebhookSecurityMode;
+  webhook_security_mode?: Exclude<ScannerWebhookSecurityMode, 'api_key'>;
   notify_on_zero_results?: boolean;
 }
 
@@ -202,6 +215,77 @@ export interface ScannerTriggerResponse {
   message?: string;
   scanner_uid?: string;
 }
+
+export interface ScannerDestination {
+  uid: string;
+  name: string;
+  notification_type: 'webhook' | 'discord';
+  target_hint: string;
+  webhook_security_mode: 'signed_json' | 'signed_encrypted';
+  verified: boolean;
+  verified_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Creation sends a real verification notification before saving the destination. */
+export type ScannerDestinationCreateRequest = {
+  name: string;
+  webhook_url: string;
+  webhook_security_mode?: 'signed_json' | 'signed_encrypted';
+} & (
+  | { notification_type: 'webhook'; webhook_secret: string }
+  | { notification_type: 'discord'; webhook_secret?: never }
+);
+
+export interface EnrichmentRequest {
+  input: string;
+  type?: 'userid' | 'username';
+  /** Select only the modules you need; omission runs the enabled modules for this type. */
+  modules?: string | string[];
+  include_failures?: boolean;
+  includeFailures?: boolean;
+  only_found?: boolean | null;
+  onlyFound?: boolean | null;
+  /** Server execution duration, for example "30s". Range: 1s through 120s. */
+  timeout?: string;
+  search_id?: string;
+  searchId?: string;
+}
+
+export interface EnrichmentModuleResult {
+  module: string;
+  domain: string;
+  input: string;
+  status: 'found' | 'not_found' | 'unknown' | 'rate_limited' | 'error' | 'illegal';
+  url?: string;
+  metadata?: Record<string, string>;
+  error?: { type: string; message: string; code?: number };
+  latency_ms: number;
+  timestamp: string;
+}
+
+export interface EnrichmentData {
+  type?: 'summary';
+  input?: string;
+  module_type?: 'userid' | 'username';
+  requested_modules?: string[];
+  allowed_modules?: string[];
+  disabled_modules?: string[];
+  skipped?: boolean;
+  total?: number;
+  found?: number;
+  not_found?: number;
+  unknown?: number;
+  errors?: number;
+  rate_limited?: number;
+  illegal?: number;
+  duration_ms?: number;
+  results?: EnrichmentModuleResult[];
+  timestamp?: string;
+}
+
+export type EnrichmentResponse = ApiResponse<EnrichmentData>;
 
 export interface ScannerRun {
   uid: string;
@@ -333,23 +417,23 @@ export interface SearchSessionData {
 
 export interface BreachResult {
   id?: string;
-  dbname?: string;
-  email?: string;
-  username?: string | string[];
-  password?: string;
-  password_hash?: string;
-  full_name?: string | string[];
-  first_name?: string | string[];
-  last_name?: string | string[];
-  phone_number?: string;
-  address_street?: string | string[];
-  city?: string | string[];
-  state?: string;
-  zip_code?: string;
-  country?: string | string[];
-  date_birth?: string | string[];
-  ip?: string;
-  [key: string]: any;
+  dbname?: V2BreachFieldValue;
+  email?: V2BreachFieldValue;
+  username?: V2BreachFieldValue;
+  password?: V2BreachFieldValue;
+  password_hash?: V2BreachFieldValue;
+  full_name?: V2BreachFieldValue;
+  first_name?: V2BreachFieldValue;
+  last_name?: V2BreachFieldValue;
+  phone_number?: V2BreachFieldValue;
+  address_street?: V2BreachFieldValue;
+  city?: V2BreachFieldValue;
+  state?: V2BreachFieldValue;
+  zip_code?: V2BreachFieldValue;
+  country?: V2BreachFieldValue;
+  date_birth?: V2BreachFieldValue;
+  ip?: V2BreachFieldValue;
+  [key: string]: V2BreachFieldValue | undefined;
 }
 
 export interface BreachSearchData {
@@ -403,6 +487,7 @@ export interface V2StealerResult {
 
 export interface V2SearchMeta {
   total?: number;
+  total_relation?: 'eq' | 'gte';
   count?: number;
   took_ms?: number;
   has_more?: boolean;
@@ -413,6 +498,11 @@ export interface V2SearchMeta {
 
 export interface V2SearchPostBody {
   [key: string]: unknown;
+  q?: string;
+  cursor?: string;
+  page_size?: number;
+  fields?: string[];
+  search_id?: string;
   filter?: StructuredFilterNode;
   filter_id?: FilterContextId;
   filterId?: FilterContextId;
@@ -474,9 +564,28 @@ export interface V2StealerSearchOptions extends V2SearchPostOptions {
   'archive_hash[]'?: string[];
   canonicalCredentialIds?: string[];
   'canonical_credential_id[]'?: string[];
+  domain?: string | string[];
+  subdomain?: string | string[];
+  username?: string | string[];
+  password?: string | string[];
+  password_hash?: string | string[];
+  path?: string | string[];
+  email?: string | string[];
+  email_domain?: string | string[];
+  ip?: string | string[];
+  hwid?: string | string[];
+  discord_id?: string | string[];
+  source_type?: string | string[];
+  archive_hash?: string | string[];
+  canonical_credential_id?: string | string[];
 }
 
 export type V2StealerSearchPostOptions = V2SearchPostOptions;
+
+/** Complete JSON request accepted by POST Stealer search. */
+export interface V2StealerSearchRequest extends V2StealerSearchOptions {
+  filter?: StructuredFilterNode;
+}
 
 export interface V2StealerData {
   items: V2StealerResult[];
@@ -603,6 +712,23 @@ export interface V2InvestigationSearchOptions {
   exclude_cookie_evidence?: boolean;
   filters?: V2InvestigationSectionFilters;
   cursors?: V2InvestigationSectionCursors;
+  credentials_cursor?: string;
+  victims_cursor?: string;
+  evidence_cursor?: string;
+  properties_cursor?: string;
+  files_cursor?: string;
+  related_credentials_cursor?: string;
+  from?: string;
+  to?: string;
+  dateField?: 'indexed_at' | 'pwned_at';
+  date_field?: 'indexed_at' | 'pwned_at';
+  sort?: string;
+  fields?: string[];
+  wildcard?: boolean;
+  logId?: string;
+  log_id?: string;
+  hasLogId?: boolean;
+  has_log_id?: boolean;
 }
 
 export type V2InvestigationSectionFilters = Partial<
@@ -807,45 +933,52 @@ export type V2InvestigationSearchResponse =
 // V2 BREACH RESPONSES
 // ============================================
 
+/** A source field keeps its original JSON shape, including arrays and null. */
+export type V2BreachFieldValue = string | number | boolean | null
+  | V2BreachFieldValue[] | { [key: string]: V2BreachFieldValue };
+
 export interface V2BreachResult {
   id?: string;
-  email?: string;
-  email_domain?: string;
-  username?: string;
-  password?: string;
-  password_hash?: string;
-  salt?: string;
-  full_name?: string;
-  first_name?: string;
-  last_name?: string;
-  middle_name?: string;
-  display_name?: string;
-  phone_number?: string;
-  phone_national?: string;
-  address_street?: string;
-  city?: string;
-  state?: string;
-  postal_code?: string;
-  country?: string;
-  date_birth?: string;
-  age?: number;
-  created_at?: string;
-  last_login?: string;
-  indexed_at?: string;
-  ip?: string;
+  email?: V2BreachFieldValue;
+  email_domain?: V2BreachFieldValue;
+  username?: V2BreachFieldValue;
+  password?: V2BreachFieldValue;
+  password_hash?: V2BreachFieldValue;
+  salt?: V2BreachFieldValue;
+  full_name?: V2BreachFieldValue;
+  first_name?: V2BreachFieldValue;
+  last_name?: V2BreachFieldValue;
+  middle_name?: V2BreachFieldValue;
+  display_name?: V2BreachFieldValue;
+  phone_number?: V2BreachFieldValue;
+  phone_national?: V2BreachFieldValue;
+  address_street?: V2BreachFieldValue;
+  city?: V2BreachFieldValue;
+  state?: V2BreachFieldValue;
+  postal_code?: V2BreachFieldValue;
+  country?: V2BreachFieldValue;
+  date_birth?: V2BreachFieldValue;
+  age?: V2BreachFieldValue;
+  created_at?: V2BreachFieldValue;
+  last_login?: V2BreachFieldValue;
+  indexed_at?: V2BreachFieldValue;
+  ip?: V2BreachFieldValue;
   discordid?: string;
   discord_id?: string;
-  instagram?: string;
-  linkedin?: string;
-  iban?: string;
-  ssn?: string;
-  dbname?: string;
-  gender?: string;
-  language?: string;
-  bio?: string;
-  location?: string;
-  extra?: Record<string, unknown>;
-  [key: string]: any;
+  instagram?: V2BreachFieldValue;
+  linkedin?: V2BreachFieldValue;
+  iban?: V2BreachFieldValue;
+  ssn?: V2BreachFieldValue;
+  dbname?: V2BreachFieldValue;
+  gender?: V2BreachFieldValue;
+  language?: V2BreachFieldValue;
+  bio?: V2BreachFieldValue;
+  location?: V2BreachFieldValue;
+  extra?: V2BreachFieldValue;
+  pwned_at?: V2BreachFieldValue;
+  redacted?: boolean;
+  upgrade_required?: boolean;
+  [key: string]: V2BreachFieldValue | undefined;
 }
 
 export interface V2LeakMetadata {
@@ -938,6 +1071,32 @@ export interface V2BreachSearchOptions {
   'financial[]'?: string[];
   gamings?: string[];
   'gaming[]'?: string[];
+  email?: string | string[];
+  email_domain?: string | string[];
+  domain?: string | string[];
+  username?: string | string[];
+  password?: string | string[];
+  password_hash?: string | string[];
+  ip?: string | string[];
+  phone?: string | string[];
+  first_name?: string | string[];
+  last_name?: string | string[];
+  full_name?: string | string[];
+  city?: string | string[];
+  country?: string | string[];
+  state?: string | string[];
+  postal_code?: string | string[];
+  dbname?: string | string[];
+  discord_id?: string | string[];
+  iban?: string | string[];
+  ssn?: string | string[];
+  name?: string | string[];
+  gender?: string | string[];
+  address?: string | string[];
+  discord?: string | string[];
+  social?: string | string[];
+  financial?: string | string[];
+  gaming?: string | string[];
 }
 
 export type V2BreachSearchPostOptions = Omit<
@@ -945,8 +1104,7 @@ export type V2BreachSearchPostOptions = Omit<
   'filter' | 'filterId' | 'filter_id'
 >;
 
-export interface V2BreachSearchPostBody {
-  [key: string]: unknown;
+export interface V2BreachSearchPostBody extends V2BreachSearchOptions {
   filter?: StructuredFilterNode;
   filterId?: string;
   filter_id?: string;
@@ -991,13 +1149,17 @@ export interface V2BreachAutocompleteValuesOptions {
   field?: string;
   q?: string;
   limit?: number;
+  /** @deprecated Metadata is available from autocompleteDBNames({ includeInfo: true }). */
   includeInfo?: boolean;
+  /** @deprecated Metadata is available from autocompleteDBNames({ include_info: true }). */
   include_info?: boolean;
 }
 
 export interface V2BreachAutocompleteDBNamesOptions {
   q?: string;
   limit?: number;
+  includeInfo?: boolean;
+  include_info?: boolean;
 }
 
 export interface V2BreachAutocompleteFieldsOptions {
@@ -1121,9 +1283,32 @@ export interface V2VictimsSearchOptions extends V2SearchPostOptions {
   'antivirus[]'?: string[];
   infectionPaths?: string[];
   'infection_path[]'?: string[];
+  email?: string | string[];
+  email_domain?: string | string[];
+  ip?: string | string[];
+  hwid?: string | string[];
+  discord_id?: string | string[];
+  username?: string | string[];
+  country?: string | string[];
+  city?: string | string[];
+  os?: string | string[];
+  service?: string | string[];
+  steam_id?: string | string[];
+  steam_name?: string | string[];
+  phone?: string | string[];
+  domain?: string | string[];
+  subdomain?: string | string[];
+  identity_state?: string | string[];
+  victim_ip?: string | string[];
+  infection_path?: string | string[];
 }
 
 export type V2VictimsSearchPostOptions = V2SearchPostOptions;
+
+/** Complete JSON request accepted by POST Victims search. */
+export interface V2VictimsSearchRequest extends V2VictimsSearchOptions {
+  filter?: StructuredFilterNode;
+}
 
 export interface VictimManifestNode {
   id: string;
@@ -1733,6 +1918,10 @@ export interface MinecraftHistoryData {
   uuid?: string;
   username: string;
   history: MinecraftHistoryEntry[];
+  cached?: boolean;
+  disabled?: boolean;
+  skipped?: boolean;
+  results_found?: number;
   _meta?: ResponseMeta;
 }
 
@@ -1771,6 +1960,10 @@ export interface V2AnalyticsData {
 // ============================================
 
 export class OathNetError extends Error {
+  /** Original Retry-After header, either a delay in seconds or an HTTP date. */
+  public retryAfter?: string;
+  /** Transport error code when no HTTP response was received. */
+  public code?: string;
   constructor(
     message: string,
     public statusCode?: number,

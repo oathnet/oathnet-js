@@ -1,8 +1,10 @@
+import { normalizeSearchResponse, normalizeInvestigationResponse } from '../responses';
 /**
  * Stealer V2 Service
  */
 
 import { OathNetClient } from '../client';
+import { normalizeSearchBody, serializeQuery } from '../query';
 import {
   ApiResponse,
   StructuredFilterNode,
@@ -15,6 +17,7 @@ import {
   V2PhonebookResponse,
   V2SearchPostBody,
   V2StealerSearchOptions,
+  V2StealerSearchRequest,
   V2StealerSearchPostOptions,
   V2StealerData,
 } from '../types';
@@ -36,36 +39,50 @@ export interface StealerSubdomainOptions {
 }
 
 const STEALER_ARRAY_PARAMS: Array<[keyof V2StealerSearchOptions, string]> = [
-  ['domains', 'domain[]'],
-  ['domain[]', 'domain[]'],
-  ['subdomains', 'subdomain[]'],
-  ['subdomain[]', 'subdomain[]'],
-  ['usernames', 'username[]'],
-  ['username[]', 'username[]'],
-  ['passwords', 'password[]'],
-  ['password[]', 'password[]'],
-  ['passwordHashes', 'password_hash[]'],
-  ['password_hash[]', 'password_hash[]'],
-  ['paths', 'path[]'],
-  ['path[]', 'path[]'],
-  ['emails', 'email[]'],
-  ['email[]', 'email[]'],
-  ['emailDomains', 'email_domain[]'],
-  ['email_domain[]', 'email_domain[]'],
-  ['ips', 'ip[]'],
-  ['ip[]', 'ip[]'],
-  ['hwids', 'hwid[]'],
-  ['hwid[]', 'hwid[]'],
-  ['discordIds', 'discord_id[]'],
-  ['discord_id[]', 'discord_id[]'],
-  ['sourceTypes', 'source_type[]'],
-  ['source_type[]', 'source_type[]'],
-  ['archiveHashes', 'archive_hash[]'],
-  ['archive_hash[]', 'archive_hash[]'],
-  ['canonicalCredentialIds', 'canonical_credential_id[]'],
-  ['canonical_credential_id[]', 'canonical_credential_id[]'],
-  ['fields', 'fields[]'],
-  ['fields[]', 'fields[]'],
+  ['domains', 'domain'],
+  ['domain[]', 'domain'],
+  ['subdomains', 'subdomain'],
+  ['subdomain[]', 'subdomain'],
+  ['usernames', 'username'],
+  ['username[]', 'username'],
+  ['passwords', 'password'],
+  ['password[]', 'password'],
+  ['passwordHashes', 'password_hash'],
+  ['password_hash[]', 'password_hash'],
+  ['paths', 'path'],
+  ['path[]', 'path'],
+  ['emails', 'email'],
+  ['email[]', 'email'],
+  ['emailDomains', 'email_domain'],
+  ['email_domain[]', 'email_domain'],
+  ['ips', 'ip'],
+  ['ip[]', 'ip'],
+  ['hwids', 'hwid'],
+  ['hwid[]', 'hwid'],
+  ['discordIds', 'discord_id'],
+  ['discord_id[]', 'discord_id'],
+  ['sourceTypes', 'source_type'],
+  ['source_type[]', 'source_type'],
+  ['archiveHashes', 'archive_hash'],
+  ['archive_hash[]', 'archive_hash'],
+  ['canonicalCredentialIds', 'canonical_credential_id'],
+  ['canonical_credential_id[]', 'canonical_credential_id'],
+  ['fields', 'fields'],
+  ['fields[]', 'fields'],
+  ['domain', 'domain'],
+  ['subdomain', 'subdomain'],
+  ['username', 'username'],
+  ['password', 'password'],
+  ['password_hash', 'password_hash'],
+  ['path', 'path'],
+  ['email', 'email'],
+  ['email_domain', 'email_domain'],
+  ['ip', 'ip'],
+  ['hwid', 'hwid'],
+  ['discord_id', 'discord_id'],
+  ['source_type', 'source_type'],
+  ['archive_hash', 'archive_hash'],
+  ['canonical_credential_id', 'canonical_credential_id'],
 ];
 
 const KNOWN_STEALER_SEARCH_OPTION_KEYS = new Set<string>([
@@ -144,21 +161,21 @@ export class StealerV2Service {
    * Search V2 stealer records with a JSON filter body.
    */
   async searchPost(
-    body: V2SearchPostBody = {},
+    body: V2StealerSearchRequest = {},
     options: V2StealerSearchPostOptions = {}
   ): Promise<ApiResponse<V2StealerData>> {
     const params = this.buildSearchPostParams(options);
     const path = this.buildPathWithQuery(STEALER_SEARCH_PATH, params);
     const data = this.normalizeSearchPostBody(body);
 
-    return this.client.post<ApiResponse<V2StealerData>>(path, data);
+    return normalizeSearchResponse(await this.client.post<ApiResponse<V2StealerData>>(path, data));
   }
 
   /**
    * OperationId-compatible alias for POST /service/v2/stealer/search.
    */
   async searchStealerV2Post(
-    body: V2SearchPostBody = {},
+    body: V2StealerSearchRequest = {},
     options: V2StealerSearchPostOptions = {}
   ): Promise<ApiResponse<V2StealerData>> {
     return this.searchPost(body, options);
@@ -170,10 +187,10 @@ export class StealerV2Service {
   ): Promise<ApiResponse<V2StealerData>> {
     const searchOptions = this.normalizeSearchOptions(queryOrOptions, options);
     const params = this.buildSearchParams(searchOptions);
-    return this.client.get<ApiResponse<V2StealerData>>(
+    return normalizeSearchResponse(await this.client.get<ApiResponse<V2StealerData>>(
       STEALER_SEARCH_PATH,
       params
-    );
+    ));
   }
 
   /**
@@ -363,7 +380,7 @@ export class StealerV2Service {
       options
     );
     const params = this.buildInvestigationParams(searchOptions);
-    return this.client.get<V2InvestigationSearchResponse>(path, params);
+    return normalizeInvestigationResponse(await this.client.get<V2InvestigationSearchResponse>(path, params));
   }
 
   private async investigatePostWithPath(
@@ -371,7 +388,7 @@ export class StealerV2Service {
     request: V2InvestigationSearchRequest
   ): Promise<V2InvestigationSearchResponse> {
     const data = this.normalizeInvestigationBody(request);
-    return this.client.post<V2InvestigationSearchResponse>(path, data);
+    return normalizeInvestigationResponse(await this.client.post<V2InvestigationSearchResponse>(path, data));
   }
 
   private normalizeInvestigationOptions(
@@ -381,7 +398,7 @@ export class StealerV2Service {
     if (typeof queryOrOptions === 'string') {
       return { ...options, q: queryOrOptions };
     }
-    return queryOrOptions ?? {};
+    return queryOrOptions ?? options;
   }
 
   private normalizeSearchOptions(
@@ -391,7 +408,7 @@ export class StealerV2Service {
     if (typeof queryOrOptions === 'string') {
       return { ...options, q: queryOrOptions };
     }
-    return queryOrOptions ?? {};
+    return queryOrOptions ?? options;
   }
 
   private buildSearchParams(options: StealerSearchOptions): Record<string, any> {
@@ -423,7 +440,7 @@ export class StealerV2Service {
         !KNOWN_STEALER_SEARCH_OPTION_KEYS.has(key) &&
         key.endsWith('[]')
       ) {
-        this.addArrayParam(params, key, value);
+        this.addArrayParam(params, key.replace(/\[\]$/, ''), value);
       }
     }
 
@@ -466,25 +483,16 @@ export class StealerV2Service {
   }
 
   private normalizeSearchPostBody(body: V2SearchPostBody): V2SearchPostBody {
-    const normalized: V2SearchPostBody = {};
-
-    for (const [key, value] of Object.entries(body)) {
-      if (value !== undefined && key !== 'filterId') {
-        normalized[key] = value;
-      }
-    }
-
-    if (body.filterId !== undefined && normalized.filter_id === undefined) {
-      normalized.filter_id = body.filterId;
-    }
-
-    return normalized;
+    return normalizeSearchBody(body, STEALER_ARRAY_PARAMS as Array<[string, string]>);
   }
 
   private buildInvestigationParams(
     options: V2InvestigationSearchOptions
   ): Record<string, any> {
     const params: Record<string, any> = {};
+    for (const key of ['credentials_cursor', 'victims_cursor', 'evidence_cursor', 'properties_cursor', 'files_cursor', 'related_credentials_cursor'] as const) {
+      this.assign(params, key, options[key]);
+    }
 
     this.assign(params, 'q', options.q);
     this.assign(params, 'scope', options.scope);
@@ -500,6 +508,14 @@ export class StealerV2Service {
     );
     this.assign(params, 'compact', options.compact);
     this.assign(params, 'view', options.view);
+    this.assign(params, 'from', options.from);
+    this.assign(params, 'to', options.to);
+    this.assign(params, 'date_field', options.dateField ?? options.date_field);
+    this.assign(params, 'sort', options.sort);
+    this.assign(params, 'fields', options.fields);
+    this.assign(params, 'wildcard', options.wildcard);
+    this.assign(params, 'log_id', options.logId ?? options.log_id);
+    this.assign(params, 'has_log_id', options.hasLogId ?? options.has_log_id);
     this.assign(
       params,
       'include_cookie_evidence',
@@ -526,6 +542,7 @@ export class StealerV2Service {
         : options.include;
 
     return this.normalizeInvestigationBody({
+      ...options,
       q: options.q,
       scope: options.scope,
       include,
@@ -660,20 +677,7 @@ export class StealerV2Service {
   }
 
   private buildPathWithQuery(path: string, params: Record<string, any>): string {
-    const searchParams = new URLSearchParams();
-
-    for (const [key, value] of Object.entries(params)) {
-      if (value === undefined) {
-        continue;
-      }
-      if (Array.isArray(value)) {
-        value.forEach((item) => searchParams.append(key, String(item)));
-      } else {
-        searchParams.set(key, String(value));
-      }
-    }
-
-    const query = searchParams.toString();
+    const query = serializeQuery(params);
     return query ? `${path}?${query}` : path;
   }
 

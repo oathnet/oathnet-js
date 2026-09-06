@@ -18,11 +18,14 @@ import {
   ScannerUpdateRequest,
   ScannerWebhookRotateResponse,
   ScannerWebhookSecurityResponse,
+  ScannerDestination,
+  ScannerDestinationCreateRequest,
 } from '../types';
 
 export interface ScannerListParams {
   status?: ScannerStatus;
   scannerType?: ScannerType;
+  scanner_type?: ScannerType;
 }
 
 export interface ScannerRunsParams {
@@ -48,7 +51,7 @@ export class ScannersService {
       '/scanners',
       this.cleanParams({
         status: params.status,
-        scanner_type: params.scannerType,
+        scanner_type: params.scannerType ?? params.scanner_type,
       })
     );
   }
@@ -187,6 +190,25 @@ export class ScannersService {
       `/scanners/${this.encode(scannerUid)}/runs/${this.encode(runUid)}`
     );
   }
+
+  /** List verified notification destinations owned by the authenticated account. */
+  async listDestinations(): Promise<ScannerDestination[]> {
+    return this.client.get<ScannerDestination[]>('/scanners/destinations');
+  }
+
+  /** Verify a receiver with a real notification, then save it for use by monitors. */
+  async createDestination(request: ScannerDestinationCreateRequest): Promise<ScannerDestination> {
+    return this.client.post<ScannerDestination>('/scanners/destinations', request);
+  }
+
+  /** Delete an unused destination. A destination attached to a monitor returns HTTP 409. */
+  async deleteDestination(destinationUid: string): Promise<void> {
+    return this.client.delete(`/scanners/destinations/${this.encode(destinationUid)}`);
+  }
+
+  async listScannerDestinations(): Promise<ScannerDestination[]> { return this.listDestinations(); }
+  async createScannerDestination(request: ScannerDestinationCreateRequest): Promise<ScannerDestination> { return this.createDestination(request); }
+  async deleteScannerDestination(destinationUid: string): Promise<void> { return this.deleteDestination(destinationUid); }
 
   private cleanParams(params: Record<string, any>): Record<string, any> {
     return Object.fromEntries(

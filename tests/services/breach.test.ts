@@ -109,7 +109,7 @@ describe('BreachV2Service', () => {
       },
     });
 
-    const result = await service.searchBreachV2('alice+test@example.com', {
+    const result = await service.search('alice+test@example.com', {
       cursor: 'cursor/with space',
       pageSize: 25,
       sort: '-indexed_at',
@@ -179,34 +179,34 @@ describe('BreachV2Service', () => {
     expect(searchParams.get('date_birth_from')).toBe('1990-01-01');
     expect(searchParams.get('date_birth_to')).toBe('1990-12-31');
     expect(searchParams.get('search_id')).toBe('session-123');
-    expect(searchParams.getAll('email[]')).toEqual(['alice@example.com']);
-    expect(searchParams.getAll('email_domain[]')).toEqual(['example.com']);
-    expect(searchParams.getAll('domain[]')).toEqual(['app.example.com']);
-    expect(searchParams.getAll('username[]')).toEqual(['alice']);
-    expect(searchParams.getAll('password[]')).toEqual(['secret']);
-    expect(searchParams.getAll('password_hash[]')).toEqual(['sha256:value']);
-    expect(searchParams.getAll('ip[]')).toEqual(['203.0.113.9']);
-    expect(searchParams.getAll('phone[]')).toEqual(['+15551234567']);
-    expect(searchParams.getAll('first_name[]')).toEqual(['Alice']);
-    expect(searchParams.getAll('last_name[]')).toEqual(['Doe']);
-    expect(searchParams.getAll('full_name[]')).toEqual(['Alice Doe']);
-    expect(searchParams.getAll('city[]')).toEqual(['New York']);
-    expect(searchParams.getAll('country[]')).toEqual(['US']);
-    expect(searchParams.getAll('state[]')).toEqual(['NY']);
-    expect(searchParams.getAll('postal_code[]')).toEqual(['10001']);
-    expect(searchParams.getAll('dbname[]')).toEqual(['db/name & space']);
-    expect(searchParams.getAll('discord_id[]')).toEqual(['1234567890']);
-    expect(searchParams.getAll('iban[]')).toEqual(['DE89370400440532013000']);
-    expect(searchParams.getAll('ssn[]')).toEqual(['123-45-6789']);
-    expect(searchParams.getAll('name[]')).toEqual(['Alice D']);
-    expect(searchParams.getAll('gender[]')).toEqual(['female']);
-    expect(searchParams.getAll('address[]')).toEqual(['123 Main St']);
-    expect(searchParams.getAll('discord[]')).toEqual(['alice#1234']);
-    expect(searchParams.getAll('social[]')).toEqual(['@alice']);
-    expect(searchParams.getAll('financial[]')).toEqual(['visa']);
-    expect(searchParams.getAll('gaming[]')).toEqual(['xbox']);
-    expect(searchParams.getAll('fields[]')).toEqual(['email', 'dbname']);
-    expect(searchParams.getAll('instagram[]')).toEqual(['alice_ig']);
+    expect(searchParams.getAll('email')).toEqual(['alice@example.com']);
+    expect(searchParams.getAll('email_domain')).toEqual(['example.com']);
+    expect(searchParams.getAll('domain')).toEqual(['app.example.com']);
+    expect(searchParams.getAll('username')).toEqual(['alice']);
+    expect(searchParams.getAll('password')).toEqual(['secret']);
+    expect(searchParams.getAll('password_hash')).toEqual(['sha256:value']);
+    expect(searchParams.getAll('ip')).toEqual(['203.0.113.9']);
+    expect(searchParams.getAll('phone')).toEqual(['+15551234567']);
+    expect(searchParams.getAll('first_name')).toEqual(['Alice']);
+    expect(searchParams.getAll('last_name')).toEqual(['Doe']);
+    expect(searchParams.getAll('full_name')).toEqual(['Alice Doe']);
+    expect(searchParams.getAll('city')).toEqual(['New York']);
+    expect(searchParams.getAll('country')).toEqual(['US']);
+    expect(searchParams.getAll('state')).toEqual(['NY']);
+    expect(searchParams.getAll('postal_code')).toEqual(['10001']);
+    expect(searchParams.getAll('dbname')).toEqual(['db/name & space']);
+    expect(searchParams.getAll('discord_id')).toEqual(['1234567890']);
+    expect(searchParams.getAll('iban')).toEqual(['DE89370400440532013000']);
+    expect(searchParams.getAll('ssn')).toEqual(['123-45-6789']);
+    expect(searchParams.getAll('name')).toEqual(['Alice D']);
+    expect(searchParams.getAll('gender')).toEqual(['female']);
+    expect(searchParams.getAll('address')).toEqual(['123 Main St']);
+    expect(searchParams.getAll('discord')).toEqual(['alice#1234']);
+    expect(searchParams.getAll('social')).toEqual(['@alice']);
+    expect(searchParams.getAll('financial')).toEqual(['visa']);
+    expect(searchParams.getAll('gaming')).toEqual(['xbox']);
+    expect(searchParams.getAll('fields')).toEqual(['email', 'dbname']);
+    expect(searchParams.getAll('instagram')).toEqual(['alice_ig']);
     expect(searchParams.has('filter')).toBe(false);
     expect(searchParams.has('filter_id')).toBe(false);
     expect(searchParams.has('q')).toBe(false);
@@ -235,33 +235,33 @@ describe('BreachV2Service', () => {
       date_birth_from: '1990-01-01',
       date_birth_to: '1990-12-31',
       search_id: 'session-123',
-      'email[]': ['alice@example.com'],
-      'email_domain[]': ['example.com'],
-      'domain[]': ['app.example.com'],
-      'username[]': ['alice'],
-      'password[]': ['secret'],
-      'password_hash[]': ['sha256:value'],
-      'ip[]': ['203.0.113.9'],
-      'phone[]': ['+15551234567'],
-      'first_name[]': ['Alice'],
-      'last_name[]': ['Doe'],
-      'full_name[]': ['Alice Doe'],
-      'city[]': ['New York'],
-      'country[]': ['US'],
-      'state[]': ['NY'],
-      'postal_code[]': ['10001'],
-      'dbname[]': ['db/name & space'],
-      'discord_id[]': ['1234567890'],
-      'iban[]': ['DE89370400440532013000'],
-      'ssn[]': ['123-45-6789'],
-      'name[]': ['Alice D'],
-      'gender[]': ['female'],
-      'address[]': ['123 Main St'],
-      'discord[]': ['alice#1234'],
-      'social[]': ['@alice'],
-      'financial[]': ['visa'],
-      'gaming[]': ['xbox'],
-      'fields[]': ['email', 'dbname'],
+      'email': ['alice@example.com'],
+      'email_domain': ['example.com'],
+      'domain': ['app.example.com'],
+      'username': ['alice'],
+      'password': ['secret'],
+      'password_hash': ['sha256:value'],
+      'ip': ['203.0.113.9'],
+      'phone': ['+15551234567'],
+      'first_name': ['Alice'],
+      'last_name': ['Doe'],
+      'full_name': ['Alice Doe'],
+      'city': ['New York'],
+      'country': ['US'],
+      'state': ['NY'],
+      'postal_code': ['10001'],
+      'dbname': ['db/name & space'],
+      'discord_id': ['1234567890'],
+      'iban': ['DE89370400440532013000'],
+      'ssn': ['123-45-6789'],
+      'name': ['Alice D'],
+      'gender': ['female'],
+      'address': ['123 Main St'],
+      'discord': ['alice#1234'],
+      'social': ['@alice'],
+      'financial': ['visa'],
+      'gaming': ['xbox'],
+      'fields': ['email', 'dbname'],
       'instagram[]': ['alice_ig'],
     });
 
@@ -281,11 +281,11 @@ describe('BreachV2Service', () => {
         date_birth_from: '1990-01-01',
         date_birth_to: '1990-12-31',
         search_id: 'session-123',
-        'email[]': ['alice@example.com'],
-        'email_domain[]': ['example.com'],
-        'domain[]': ['app.example.com'],
-        'fields[]': ['email', 'dbname'],
-        'instagram[]': ['alice_ig'],
+        'email': ['alice@example.com'],
+        'email_domain': ['example.com'],
+        'domain': ['app.example.com'],
+        'fields': ['email', 'dbname'],
+        'instagram': ['alice_ig'],
       })
     );
   });
@@ -301,7 +301,7 @@ describe('BreachV2Service', () => {
       filter,
       filterId: 'fedcba987654321001234567',
       q: 'alice@example.com',
-      'dbname[]': ['db/name & space'],
+      'dbname': ['db/name & space'],
     };
     post.mockResolvedValue({
       success: true,
@@ -324,17 +324,17 @@ describe('BreachV2Service', () => {
 
     expect(result.data?.items[0].email).toBe('alice@example.com');
     expect(post).toHaveBeenCalledWith(
-      '/service/v2/breach/search?cursor=cursor%2Fwith+space&page_size=50&sort=-pwned_at&from=2026-01-01T00%3A00%3A00Z&to=2026-01-31T23%3A59%3A59Z&date_field=pwned_at&search_id=session-post&fields%5B%5D=email&fields%5B%5D=password',
+      '/service/v2/breach/search?cursor=cursor%2Fwith+space&page_size=50&sort=-pwned_at&from=2026-01-01T00%3A00%3A00Z&to=2026-01-31T23%3A59%3A59Z&date_field=pwned_at&search_id=session-post&fields=email&fields=password',
       {
         filter,
         q: 'alice@example.com',
-        'dbname[]': ['db/name & space'],
+        'dbname': ['db/name & space'],
         filter_id: 'fedcba987654321001234567',
       }
     );
   });
 
-  it('autocompletes breach values with field, query, limit, and include_info params', async () => {
+  it('autocompletes breach values with field, query, and limit params', async () => {
     const { get, service } = createService();
     get.mockResolvedValue({
       items: [{ field: 'country', value: 'US', count: 100 }],
@@ -345,7 +345,6 @@ describe('BreachV2Service', () => {
       field: 'country',
       q: 'u',
       limit: 5,
-      includeInfo: true,
     });
 
     expect(result.items[0].value).toBe('US');
@@ -353,7 +352,6 @@ describe('BreachV2Service', () => {
       field: 'country',
       q: 'u',
       limit: 5,
-      include_info: true,
     });
   });
 
