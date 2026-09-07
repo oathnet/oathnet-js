@@ -13,6 +13,10 @@ import {
   V2InvestigationSearchRequest,
   V2InvestigationSearchResponse,
   V2PhonebookOptions,
+  V2PhonebookPageOptions,
+  V2PhonebookPageData,
+  V2PhonebookPageResponse,
+  V2PhonebookInitialPagesResponse,
   V2PhonebookRequest,
   V2PhonebookResponse,
   V2SearchPostBody,
@@ -368,6 +372,54 @@ export class StealerV2Service {
       return this.phonebook(domainOrRequest, options);
     }
     return this.phonebook(domainOrRequest);
+  }
+
+  /** Fetch a bounded page. Keep filters and search_id unchanged on continuation. */
+  async phonebookPage(kind: 'emails' | 'subdomains', domain: string, options: V2PhonebookPageOptions = {}): Promise<V2PhonebookPageResponse> {
+    if (kind !== 'emails' && kind !== 'subdomains') throw new Error('Unknown Phonebook result type');
+    const response = await this.client.get<V2PhonebookPageResponse>(`${PHONEBOOK_PATH}/${kind}`, { ...options, domain });
+    if (response.success) this.validatePhonebookPage(response.data, kind, options.source ?? 'all');
+    return response;
+  }
+
+  phonebookEmails(domain: string, options: V2PhonebookPageOptions = {}): Promise<V2PhonebookPageResponse> {
+    return this.phonebookPage('emails', domain, options);
+  }
+
+  phonebookSubdomains(domain: string, options: V2PhonebookPageOptions = {}): Promise<V2PhonebookPageResponse> {
+    return this.phonebookPage('subdomains', domain, options);
+  }
+
+  getPhonebookEmailsV2(domain: string, options: V2PhonebookPageOptions = {}): Promise<V2PhonebookPageResponse> {
+    return this.phonebookEmails(domain, options);
+  }
+
+  getPhonebookSubdomainsV2(domain: string, options: V2PhonebookPageOptions = {}): Promise<V2PhonebookPageResponse> {
+    return this.phonebookSubdomains(domain, options);
+  }
+
+  async phonebookInitialPages(domain: string, options: Omit<V2PhonebookPageOptions, 'cursor'> = {}): Promise<V2PhonebookInitialPagesResponse> {
+    const response = await this.client.get<V2PhonebookInitialPagesResponse>(PHONEBOOK_PATH, { ...options, domain, paged: true });
+    if (response.success) {
+      this.validatePhonebookPage(response.data?.pages?.emails, 'emails', options.source ?? 'all');
+      // The combined endpoint applies source to emails; host evidence always uses all.
+      this.validatePhonebookPage(response.data?.pages?.subdomains, 'subdomains', 'all');
+    }
+    return response;
+  }
+
+  private validatePhonebookPage(page: V2PhonebookPageData | undefined, kind: string, source: string): void {
+    // Django resolves URL/email/subdomain input to its registered domain using its PSL.
+    // The returned canonical domain can legitimately differ from the caller's input.
+    const rows = kind === 'emails' ? page?.emails : page?.subdomain_results;
+    if (!page || typeof page.domain !== 'string' || page.kind !== kind || page.source !== source ||
+        (rows !== undefined && !Array.isArray(rows)) || page.returned_count !== (rows?.length ?? 0) ||
+        !Number.isInteger(page.page_size) || page.page_size < 1 || page.page_size > 100 || page.returned_count > page.page_size ||
+        (page.next_cursor !== undefined && (typeof page.next_cursor !== 'string' || page.next_cursor.length === 0)) ||
+        typeof page.has_more !== 'boolean' || Boolean(page.next_cursor) !== page.has_more ||
+        !Number.isInteger(page.visible_limit) || page.visible_limit < -1 || page.limited !== (page.visible_limit >= 0)) {
+      throw new Error('Inconsistent Phonebook page response');
+    }
   }
 
   private async investigateWithPath(

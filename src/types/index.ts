@@ -2008,3 +2008,32 @@ export class RateLimitError extends OathNetError {
     this.name = 'RateLimitError';
   }
 }
+
+/** Filters are applied to records before Phonebook aggregation. */
+export interface V2PhonebookPageOptions {
+  source?: 'all' | 'stealer' | 'breach';
+  pwned_from?: string;
+  pwned_to?: string;
+  indexed_from?: string;
+  indexed_to?: string;
+  page_size?: number;
+  cursor?: string;
+  search_id?: string;
+}
+export interface V2PhonebookPageData {
+  domain: string;
+  kind: 'emails' | 'subdomains';
+  source: 'all' | 'stealer' | 'breach';
+  emails?: V2PhonebookEmailInsight[];
+  subdomain_results?: V2PhonebookSubdomainInsight[];
+  returned_count: number;
+  page_size: number;
+  has_more: boolean;
+  next_cursor?: string;
+  visible_limit: number;
+  limited: boolean;
+}
+export type V2PhonebookPageResponse = ApiResponse<V2PhonebookPageData>;
+export type V2PhonebookInitialPagesResponse = ApiResponse<V2PhonebookData & {
+  pages: Record<'emails' | 'subdomains', V2PhonebookPageData>;
+}>;
