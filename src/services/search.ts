@@ -17,6 +17,9 @@ export interface SearchSessionInitOptions {
 }
 
 export interface BreachSearchOptions {
+  page?: number;
+  pageSize?: number;
+  page_size?: number;
   cursor?: string;
   dbnames?: string;
   searchId?: string;
@@ -24,6 +27,9 @@ export interface BreachSearchOptions {
 }
 
 export interface StealerSearchOptions {
+  page?: number;
+  pageSize?: number;
+  page_size?: number;
   cursor?: string;
   dbnames?: string;
   searchId?: string;
@@ -64,6 +70,8 @@ export class SearchService {
     options: BreachSearchOptions = {}
   ): Promise<ApiResponse<BreachSearchData>> {
     const params: Record<string, any> = { q: query };
+    if (options.page !== undefined) params.page = options.page;
+    if (options.pageSize !== undefined || options.page_size !== undefined) params.page_size = options.pageSize ?? options.page_size;
     if (options.cursor) params.cursor = options.cursor;
     if (options.dbnames) params.dbnames = options.dbnames;
     if (options.searchId !== undefined || options.search_id !== undefined) params.search_id = options.searchId ?? options.search_id;
@@ -82,6 +90,8 @@ export class SearchService {
     options: StealerSearchOptions = {}
   ): Promise<ApiResponse<StealerSearchData>> {
     const params: Record<string, any> = { q: query };
+    if (options.page !== undefined) params.page = options.page;
+    if (options.pageSize !== undefined || options.page_size !== undefined) params.page_size = options.pageSize ?? options.page_size;
     if (options.cursor) params.cursor = options.cursor;
     if (options.dbnames) params.dbnames = options.dbnames;
     if (options.searchId !== undefined || options.search_id !== undefined) params.search_id = options.searchId ?? options.search_id;

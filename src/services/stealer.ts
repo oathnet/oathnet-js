@@ -92,6 +92,7 @@ const STEALER_ARRAY_PARAMS: Array<[keyof V2StealerSearchOptions, string]> = [
 const KNOWN_STEALER_SEARCH_OPTION_KEYS = new Set<string>([
   'q',
   'cursor',
+  'page',
   'pageSize',
   'page_size',
   'sort',
@@ -468,6 +469,7 @@ export class StealerV2Service {
 
     this.assign(params, 'q', options.q);
     this.assign(params, 'cursor', options.cursor);
+    this.assign(params, 'page', options.page);
     this.assign(params, 'page_size', options.pageSize ?? options.page_size);
     this.assign(params, 'sort', options.sort);
     this.assign(params, 'from', options.from);
@@ -549,6 +551,7 @@ export class StealerV2Service {
     this.assign(params, 'q', options.q);
     this.assign(params, 'scope', options.scope);
     this.assignInclude(params, options.include);
+    this.assign(params, 'page', options.page);
     this.assign(params, 'page_size', options.pageSize ?? options.page_size);
     this.assign(params, 'search_id', options.searchId ?? options.search_id);
     this.assign(params, 'filter', this.serializeFilter(options.filter));

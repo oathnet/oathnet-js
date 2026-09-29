@@ -95,6 +95,7 @@ const VICTIMS_ARRAY_PARAMS: Array<[keyof V2VictimsSearchOptions, string]> = [
 const KNOWN_VICTIMS_SEARCH_OPTION_KEYS = new Set<string>([
   'q',
   'cursor',
+  'page',
   'pageSize',
   'page_size',
   'sort',
@@ -477,6 +478,7 @@ export class VictimsService {
 
     this.assign(params, 'q', options.q);
     this.assign(params, 'cursor', options.cursor);
+    this.assign(params, 'page', options.page);
     this.assign(params, 'page_size', options.pageSize ?? options.page_size);
     this.assign(params, 'sort', options.sort);
     this.assign(params, 'from', options.from);

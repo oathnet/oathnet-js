@@ -3,11 +3,19 @@
  * OathNet CLI - Command-line interface for OathNet API
  */
 
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
 import Table from 'cli-table3';
 import { OathNetClient } from '../src';
 import { version } from '../package.json';
+
+function positiveInteger(value: string): number {
+  const number = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(number) || number < 1) {
+    throw new InvalidArgumentError('Expected a positive integer');
+  }
+  return number;
+}
 
 const program = new Command();
 
@@ -77,7 +85,9 @@ search
   .command('breach')
   .description('Search breach database')
   .requiredOption('-q, --query <query>', 'Search query')
-  .option('--cursor <cursor>', 'Pagination cursor')
+  .option('--cursor <cursor>', 'Legacy pagination cursor; omit --page')
+  .option('--page <page>', 'Page number, starting at 1', positiveInteger)
+  .option('--page-size <size>', 'Results per page (maximum 500)', positiveInteger, 25)
   .option('--dbnames <dbnames>', 'Filter by database names')
   .option('-o, --output <file>', 'Save results to file')
   .action(async (opts) => {
@@ -85,6 +95,8 @@ search
       const client = getClient();
       const result = await client.search.breach(opts.query, {
         cursor: opts.cursor,
+        page: opts.page,
+        pageSize: opts.pageSize,
         dbnames: opts.dbnames,
       });
 
@@ -150,12 +162,14 @@ search
   .command('stealer')
   .description('Search stealer database (legacy)')
   .requiredOption('-q, --query <query>', 'Search query')
-  .option('--cursor <cursor>', 'Pagination cursor')
+  .option('--cursor <cursor>', 'Legacy pagination cursor; omit --page')
+  .option('--page <page>', 'Page number, starting at 1', positiveInteger)
+  .option('--page-size <size>', 'Results per page (maximum 500)', positiveInteger, 25)
   .option('-o, --output <file>', 'Save results to file')
   .action(async (opts) => {
     try {
       const client = getClient();
-      const result = await client.search.stealer(opts.query, { cursor: opts.cursor });
+      const result = await client.search.stealer(opts.query, { cursor: opts.cursor, page: opts.page, pageSize: opts.pageSize });
 
       if (opts.output) {
         const fs = await import('fs');
@@ -219,7 +233,8 @@ stealer
   .option('--domain <domain>', 'Filter by domain')
   .option('--wildcard', 'Enable wildcard search')
   .option('--has-log-id', 'Only results with log ID')
-  .option('--page-size <size>', 'Results per page', '25')
+  .option('--page <page>', 'Page number, starting at 1', positiveInteger)
+  .option('--page-size <size>', 'Results per page (maximum 500)', positiveInteger, 25)
   .option('--file-search <pattern>', 'Auto file-search pattern in results')
   .option('--file-search-mode <mode>', 'Search mode (literal|regex|wildcard)', 'literal')
   .option('-o, --output <file>', 'Save results to file')
@@ -230,7 +245,8 @@ stealer
         domains: opts.domain ? [opts.domain] : undefined,
         wildcard: opts.wildcard,
         hasLogId: opts.hasLogId,
-        pageSize: parseInt(opts.pageSize),
+        page: opts.page,
+        pageSize: opts.pageSize,
       });
 
       if (opts.output) {
@@ -359,7 +375,8 @@ victims
   .option('--ip <ip>', 'Filter by IP')
   .option('--discord-id <id>', 'Filter by Discord ID')
   .option('--wildcard', 'Enable wildcard matching')
-  .option('--page-size <size>', 'Results per page', '25')
+  .option('--page <page>', 'Page number, starting at 1', positiveInteger)
+  .option('--page-size <size>', 'Results per page (maximum 500)', positiveInteger, 25)
   .option('--file-search <pattern>', 'Auto file-search pattern in results')
   .option('--file-search-mode <mode>', 'Search mode (literal|regex|wildcard)', 'literal')
   .option('-o, --output <file>', 'Save results to file')
@@ -371,7 +388,8 @@ victims
         ips: opts.ip ? [opts.ip] : undefined,
         discordIds: opts.discordId ? [opts.discordId] : undefined,
         wildcard: opts.wildcard,
-        pageSize: parseInt(opts.pageSize),
+        page: opts.page,
+        pageSize: opts.pageSize,
       });
 
       if (opts.output) {

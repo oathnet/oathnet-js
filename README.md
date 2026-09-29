@@ -105,22 +105,23 @@ Use `field:asc` or `field:desc` for primary search sorting, not a leading minus.
 
 ## Pagination and sessions
 
-Use the returned `next_cursor` and keep the other request inputs unchanged.
-Stop when no cursor remains; a page can contain fewer records than requested.
-The complete [pagination example](examples/pagination.ts) also caps the page
-count and rejects repeated cursors.
+Use `page` and `page_size` to jump directly to a numbered page.
 
 ```typescript
-const criteria = { q: 'user@example.com', page_size: 25, fields: ['email', 'dbname'] };
-const first = await client.breach.search(criteria);
-if (first.success && first.data?.next_cursor) {
-  const second = await client.breach.search({ ...criteria, cursor: first.data.next_cursor });
+const result = await client.breach.search({
+  q: 'user@example.com', page: 4, page_size: 25,
+});
+if (result.success && result.data?.meta) {
+  console.log(result.data.meta.page, result.data.meta.total_pages);
+  console.log(result.data.meta.total_results, result.data.meta.result_limit);
 }
 ```
 
-`meta.count` describes the returned page. A `meta.total_relation` of `gte` means
-`meta.total` is a lower bound. Read the [pagination guide](https://docs.oathnet.org/guides/pagination)
-for counts and account limits.
+Pages start at 1. The default page size is 25; the backend caps it at 500. Your plan limits the total accessible results, with no separate plan page-count or page-size limit. `total_pages` describes that accessible window; it is 0 for an empty or incomplete response. Interactive search has a technical window of at most 10,000 results.
+
+`meta.count` is the number of rows returned. `meta.total` can exceed the accessible window; `total_relation: 'gte'` means that count is a lower bound. The [pagination example](examples/pagination.ts) reads at most three pages as a caller request budget.
+
+Existing cursor calls remain supported. Send the returned cursor unchanged with the original search options, and omit `page`. Do not combine a page number with a cursor. Keep the query and sort stable; the index can change between requests. See the [pagination guide](https://docs.oathnet.org/guides/pagination) for partial responses and section counts.
 
 For related lookups, call `search.initSession(query)` and pass the returned
 `data.session.id` as `search_id`. Follow the returned expiry and service

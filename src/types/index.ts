@@ -437,6 +437,7 @@ export interface BreachResult {
 }
 
 export interface BreachSearchData {
+  meta?: V2SearchMeta;
   results: BreachResult[];
   results_found: number;
   results_shown: number;
@@ -457,6 +458,7 @@ export interface StealerResult {
 }
 
 export interface StealerSearchData {
+  meta?: V2SearchMeta;
   results: StealerResult[];
   results_found: number;
   results_shown: number;
@@ -486,6 +488,10 @@ export interface V2StealerResult {
 }
 
 export interface V2SearchMeta {
+  page?: number;
+  page_size?: number;
+  total_results?: number;
+  result_limit?: number;
   total?: number;
   total_relation?: 'eq' | 'gte';
   count?: number;
@@ -497,6 +503,7 @@ export interface V2SearchMeta {
 }
 
 export interface V2SearchPostBody {
+  page?: number;
   [key: string]: unknown;
   q?: string;
   cursor?: string;
@@ -509,6 +516,7 @@ export interface V2SearchPostBody {
 }
 
 export interface V2SearchPostOptions {
+  page?: number;
   [key: string]: unknown;
   cursor?: string;
   pageSize?: number;
@@ -692,6 +700,7 @@ export type V2InvestigationFilterMode = 'fanout' | 'intersect';
 export type V2InvestigationView = 'enriched';
 
 export interface V2InvestigationSearchOptions {
+  page?: number;
   q?: string;
   scope?: V2InvestigationScope;
   include?: V2InvestigationIncludeSection[] | string;
@@ -751,6 +760,7 @@ export type V2InvestigationSectionCursors = Partial<
 >;
 
 export interface V2InvestigationSearchRequest {
+  page?: number;
   [key: string]: unknown;
   q?: string;
   scope?: V2InvestigationScope;
@@ -998,6 +1008,7 @@ export interface V2BreachData {
 }
 
 export interface V2BreachSearchOptions {
+  page?: number;
   [key: string]: unknown;
   q?: string;
   cursor?: string;
