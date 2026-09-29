@@ -42,33 +42,6 @@ export function createTestClient(): OathNetClient | null {
 }
 
 /**
- * Skip test if API key is not available.
- */
-export function skipIfNoApiKey(): void {
-  if (!getApiKey()) {
-    console.log('Skipping test: OATHNET_API_KEY not set');
-  }
-}
-
-/**
- * Require API key or skip test.
- */
-export function requireApiKey(): string {
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    throw new Error('OATHNET_API_KEY required for this test');
-  }
-  return apiKey;
-}
-
-/**
- * Sleep for specified milliseconds.
- */
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
  * Test data constants
  */
 export const TEST_DATA = {

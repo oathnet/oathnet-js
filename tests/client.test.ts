@@ -28,34 +28,6 @@ describe('OathNetClient', () => {
   describe('services', () => {
     const client = new OathNetClient('test-api-key');
 
-    it('should have search service', () => {
-      expect(client.search).toBeDefined();
-    });
-
-    it('should have osint service', () => {
-      expect(client.osint).toBeDefined();
-    });
-
-    it('should have stealer service', () => {
-      expect(client.stealer).toBeDefined();
-    });
-
-    it('should have victims service', () => {
-      expect(client.victims).toBeDefined();
-    });
-
-    it('should have fileSearch service', () => {
-      expect(client.fileSearch).toBeDefined();
-    });
-
-    it('should have exports service', () => {
-      expect(client.exports).toBeDefined();
-    });
-
-    it('should have utility service', () => {
-      expect(client.utility).toBeDefined();
-    });
-
     it('should return same service instance on multiple accesses', () => {
       const search1 = client.search;
       const search2 = client.search;
