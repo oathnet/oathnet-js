@@ -117,7 +117,7 @@ if (result.success && result.data?.meta) {
 }
 ```
 
-Pages start at 1. The default page size is 25; the backend caps it at 500. Your plan limits the total accessible results, with no separate plan page-count or page-size limit. `total_pages` describes that accessible window; it is 0 for an empty or incomplete response. Interactive search has a technical window of at most 10,000 results.
+Pages start at 1. The default page size is 25; the backend caps it at 500. Your plan limits the total accessible results, with no separate plan page-count or page-size limit. `total_pages` describes that accessible window; it is 0 for an empty or incomplete response. There is no fixed total-result ceiling below your plan allowance. Deep page jumps can take longer because the backend traverses bounded Elasticsearch batches. Existing cursor tokens remain supported; changing page size during cursor pagination continues from the previous row position.
 
 `meta.count` is the number of rows returned. `meta.total` can exceed the accessible window; `total_relation: 'gte'` means that count is a lower bound. The [pagination example](examples/pagination.ts) reads at most three pages as a caller request budget.
 
