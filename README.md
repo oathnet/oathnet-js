@@ -121,7 +121,7 @@ Pages start at 1. The default page size is 25; the backend caps it at 500. Your 
 
 `meta.count` is the number of rows returned. `meta.total` can exceed the accessible window; `total_relation: 'gte'` means that count is a lower bound. The [pagination example](examples/pagination.ts) reads at most three pages as a caller request budget.
 
-Existing cursor calls remain supported. Send the returned cursor unchanged with the original search options, and omit `page`. Do not combine a page number with a cursor. Keep the query and sort stable; the index can change between requests. See the [pagination guide](https://docs.oathnet.org/guides/pagination) for partial responses and section counts.
+Existing cursor calls remain supported. Send the returned cursor unchanged with the original search options, and omit `page`. Do not combine a page number with a cursor. Keep the query, filters, sort and search session stable. Large authenticated searches reuse a snapshot for up to five idle minutes or thirty minutes total. HTTP 410 `cursor_expired` means restart with page 1 and no cursor. Smaller searches can reflect index changes between requests. See the [pagination guide](https://docs.oathnet.org/guides/pagination) for partial responses and section counts.
 
 For related lookups, call `search.initSession(query)` and pass the returned
 `data.session.id` as `search_id`. Follow the returned expiry and service
