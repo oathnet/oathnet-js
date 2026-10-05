@@ -375,8 +375,8 @@ export interface SearchSession {
   search_type?: SearchSessionType | string;
   status?: 'active' | 'expired' | string;
   created_at?: string;
-  expires_at?: string;
-  duration_minutes?: number;
+  expires_at?: string | null;
+  duration_minutes?: number | null;
 }
 
 export interface SearchSessionUser {
@@ -405,7 +405,7 @@ export interface SearchSessionService {
 export interface SearchSessionSummary {
   total_services?: number;
   available_services?: number;
-  session_expires_in_minutes?: number;
+  session_expires_in_minutes?: number | null;
 }
 
 export interface SearchSessionData {
