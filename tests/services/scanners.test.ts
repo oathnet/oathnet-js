@@ -3,9 +3,11 @@
  */
 
 import { OathNetClient } from '../../src';
+import { createServer } from 'http';
 import { ScannersService } from '../../src/services/scanners';
 import {
   ScannerCreateRequest,
+  ScannerDestinationCreateRequest,
   ScannerDraftTestRequest,
   ScannerUpdateRequest,
 } from '../../src/types';
@@ -17,7 +19,69 @@ const assertScannerUpdateStatusIsUnsupported = (): void => {
 };
 void assertScannerUpdateStatusIsUnsupported;
 
+const assertEmailDestinationFieldsAreExclusive = (): void => {
+  // @ts-expect-error Email destinations require recipient_email.
+  const missingRecipient: ScannerDestinationCreateRequest = { name: 'Email', notification_type: 'email' };
+  // @ts-expect-error Email destinations cannot include webhook configuration.
+  const mixedTargets: ScannerDestinationCreateRequest = { name: 'Email', notification_type: 'email', recipient_email: 'security@example.com', webhook_url: 'https://alerts.example.com' };
+  // @ts-expect-error Draft tests select a saved destination rather than a raw recipient.
+  const rawRecipient: ScannerDraftTestRequest = { scanner_type: 'breach', query_config: { q: 'example.com' }, recipient_email: 'security@example.com' };
+  void missingRecipient;
+  void mixedTargets;
+  void rawRecipient;
+};
+void assertEmailDestinationFieldsAreExclusive;
+
 describe('ScannersService', () => {
+  it('sends saved email destinations and explicit account email selection over HTTP', async () => {
+    const destination = {
+      uid: 'saved-email', name: 'Security email', notification_type: 'email',
+      recipient_email: 'security@example.com', target_hint: 's***@example.com',
+      webhook_security_mode: null, verified: true,
+    };
+    const requests: Array<{ method: string | undefined; path: string | undefined; body: unknown }> = [];
+    const server = createServer((request, response) => {
+      let raw = '';
+      request.on('data', (chunk: Buffer) => { raw += chunk.toString('utf8'); });
+      request.on('end', () => {
+        requests.push({ method: request.method, path: request.url, body: raw ? JSON.parse(raw) : undefined });
+        response.setHeader('content-type', 'application/json');
+        const payload = request.method === 'GET' ? [destination]
+          : request.url === '/scanners/destinations' ? destination : { success: true };
+        response.end(JSON.stringify(payload));
+      });
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected a local TCP server');
+    const client = new OathNetClient('test-key', { baseUrl: `http://127.0.0.1:${address.port}` });
+    try {
+      const request: ScannerDestinationCreateRequest = {
+        name: 'Security email', notification_type: 'email', recipient_email: 'security@example.com',
+      };
+      const saved = await client.scanners.createDestination(request);
+      expect(saved.recipient_email).toBe('security@example.com');
+      expect(saved.webhook_security_mode).toBeNull();
+      expect((await client.scanners.listDestinations())[0].notification_type).toBe('email');
+      await client.scanners.create({ name: 'Monitor', destination_uid: null });
+      await client.scanners.update('monitor', { name: 'Renamed' });
+      await client.scanners.update('monitor', { destination_uid: null });
+      for (const destinationUid of ['saved-email', null]) {
+        await client.scanners.testDelivery({ scanner_type: 'breach', query_config: { q: 'example.com' }, destination_uid: destinationUid });
+      }
+      expect(requests).toEqual([
+        { method: 'POST', path: '/scanners/destinations', body: request },
+        { method: 'GET', path: '/scanners/destinations', body: undefined },
+        { method: 'POST', path: '/scanners/create', body: { name: 'Monitor', destination_uid: null } },
+        { method: 'PATCH', path: '/scanners/monitor/update', body: { name: 'Renamed' } },
+        { method: 'PATCH', path: '/scanners/monitor/update', body: { destination_uid: null } },
+        ...['saved-email', null].map(destinationUid => ({ method: 'POST', path: '/scanners/test-delivery', body: { scanner_type: 'breach', query_config: { q: 'example.com' }, destination_uid: destinationUid } })),
+      ]);
+    } finally {
+      await new Promise<void>(resolve => server.close(() => resolve()));
+    }
+  });
+
   const createService = () => {
     const get = jest.fn();
     const post = jest.fn();

@@ -159,7 +159,7 @@ export interface ScannerCreateRequest {
   /** Supply a reusable search definition before running the monitor. */
   query_config?: ScannerQueryConfig;
   notification_type?: ScannerNotificationType;
-  destination_uid?: string;
+  destination_uid?: string | null;
   webhook_url?: string | null;
   webhook_secret?: string;
   webhook_security_mode?: Exclude<ScannerWebhookSecurityMode, 'api_key'>;
@@ -171,7 +171,7 @@ export interface ScannerUpdateRequest {
   scanner_type?: ScannerType;
   query_config?: ScannerQueryConfig;
   notification_type?: ScannerNotificationType;
-  destination_uid?: string;
+  destination_uid?: string | null;
   webhook_url?: string | null;
   webhook_secret?: string;
   webhook_security_mode?: ScannerWebhookSecurityMode;
@@ -182,7 +182,8 @@ export interface ScannerDraftTestRequest {
   name?: string;
   scanner_type: ScannerType;
   query_config: ScannerQueryConfig;
-  notification_type: ScannerNotificationType;
+  notification_type?: ScannerNotificationType;
+  destination_uid?: string | null;
   webhook_url?: string | null;
   webhook_secret?: string;
   webhook_security_mode?: Exclude<ScannerWebhookSecurityMode, 'api_key'>;
@@ -216,26 +217,42 @@ export interface ScannerTriggerResponse {
   scanner_uid?: string;
 }
 
-export interface ScannerDestination {
+export type ScannerDestination = {
   uid: string;
   name: string;
-  notification_type: 'webhook' | 'discord';
   target_hint: string;
-  webhook_security_mode: 'signed_json' | 'signed_encrypted';
   verified: boolean;
   verified_at: string;
   created_at: string;
   updated_at: string;
-}
+} & (
+  | { notification_type: 'email'; recipient_email: string; webhook_security_mode: null }
+  | {
+      notification_type: 'webhook' | 'discord';
+      recipient_email?: never;
+      webhook_security_mode: 'signed_json' | 'signed_encrypted';
+    }
+);
 
 /** Creation sends a real verification notification before saving the destination. */
 export type ScannerDestinationCreateRequest = {
   name: string;
-  webhook_url: string;
-  webhook_security_mode?: 'signed_json' | 'signed_encrypted';
 } & (
-  | { notification_type: 'webhook'; webhook_secret: string }
-  | { notification_type: 'discord'; webhook_secret?: never }
+  | {
+      notification_type: 'email';
+      recipient_email: string;
+      webhook_url?: never;
+      webhook_secret?: never;
+      webhook_security_mode?: never;
+    }
+  | ({
+      webhook_url: string;
+      webhook_security_mode?: 'signed_json' | 'signed_encrypted';
+      recipient_email?: never;
+    } & (
+      | { notification_type: 'webhook'; webhook_secret: string }
+      | { notification_type: 'discord'; webhook_secret?: never }
+    ))
 );
 
 export interface EnrichmentRequest {

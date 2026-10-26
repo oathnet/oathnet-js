@@ -196,7 +196,7 @@ export class ScannersService {
     return this.client.get<ScannerDestination[]>('/scanners/destinations');
   }
 
-  /** Verify a receiver with a real notification, then save it for use by monitors. */
+  /** Save after a real test notification. Email acceptance does not prove mailbox ownership. */
   async createDestination(request: ScannerDestinationCreateRequest): Promise<ScannerDestination> {
     return this.client.post<ScannerDestination>('/scanners/destinations', request);
   }
