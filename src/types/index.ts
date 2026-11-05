@@ -514,6 +514,7 @@ export interface V2SearchMeta {
   count?: number;
   took_ms?: number;
   has_more?: boolean;
+  partial?: boolean;
   total_pages?: number;
   max_score?: number;
   filter_id?: FilterContextId;

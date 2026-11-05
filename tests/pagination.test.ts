@@ -2,11 +2,11 @@ import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import { OathNetClient, V2SearchMeta } from '../src';
 
-describe('numbered search pagination on the HTTP boundary', () => {
+describe.each([true, false, undefined])('numbered search pagination on the HTTP boundary with partial=%s', partial => {
   let server: Server;
   let client: OathNetClient;
   let requests: Array<{ url: URL; body: Record<string, unknown> }>;
-  const meta = { page: 4, page_size: 25, total_results: 100, total_pages: 4, result_limit: 100, has_more: false };
+  const meta = { page: 4, page_size: 25, total_results: 100, total_pages: 4, result_limit: 100, has_more: false, ...(partial === undefined ? {} : { partial }) };
 
   beforeEach(async () => {
     requests = [];
@@ -44,6 +44,7 @@ describe('numbered search pagination on the HTTP boundary', () => {
     expect(requests[0].url.searchParams.get('page')).toBe('4');
     expect(requests[0].url.searchParams.get('page_size')).toBe('25');
     expect(responseMeta).toMatchObject(meta);
+    expect(responseMeta?.partial).toBe(partial);
   });
 
   it('keeps explicit POST pages and omits page for legacy cursor calls', async () => {
